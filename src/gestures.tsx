@@ -58,6 +58,9 @@ export const ToastSwipeHandler: React.FC<
   const translateX = useSharedValue(0);
   const translateY = useSharedValue(0);
   const swipeAxis = useSharedValue<SwipeAxis | null>(null);
+  // Set while a dismissing swipe slides the toast out: a touch then must not
+  // stop that animation, or the toast would never be removed
+  const isSwipingOut = useSharedValue(false);
   const {
     swipeToDismissDirection: direction,
     swipeDirections,
@@ -72,7 +75,17 @@ export const ToastSwipeHandler: React.FC<
       if (!enabled) {
         return;
       }
-      swipeAxis.value = null;
+      if (swipeDirections) {
+        if (isSwipingOut.value) {
+          return;
+        }
+        // As in Sonner web, a new touch puts the toast back at rest, also
+        // while it still springs back from the last swipe (setting a value
+        // stops a running animation), so the swipe moves only along its axis
+        translateX.value = 0;
+        translateY.value = 0;
+        swipeAxis.value = null;
+      }
       runOnJS(onBegin)();
     })
     .onChange((event) => {
@@ -83,6 +96,9 @@ export const ToastSwipeHandler: React.FC<
       }
 
       if (swipeDirections) {
+        if (isSwipingOut.value) {
+          return;
+        }
         if (swipeAxis.value === null) {
           swipeAxis.value = getSwipeAxis(
             event.translationX,
@@ -131,6 +147,9 @@ export const ToastSwipeHandler: React.FC<
       }
 
       if (swipeDirections) {
+        if (isSwipingOut.value) {
+          return;
+        }
         const axis = swipeAxis.value;
         swipeAxis.value = null;
         const offset = axis === 'x' ? translateX.value : translateY.value;
@@ -140,10 +159,13 @@ export const ToastSwipeHandler: React.FC<
         ) {
           const exitTo =
             Math.sign(offset) * (axis === 'x' ? windowWidth : windowHeight);
+          isSwipingOut.value = true;
           const onExited = (isDone?: boolean) => {
             'worklet';
             if (isDone) {
               runOnJS(onRemove)();
+            } else {
+              isSwipingOut.value = false;
             }
           };
           if (axis === 'x') {

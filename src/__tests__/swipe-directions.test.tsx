@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { Gesture } from 'react-native-gesture-handler';
-import { withTiming } from 'react-native-reanimated';
+import { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { toast } from '../toast-fns';
 import { Toaster } from '../toaster';
 import { createToasterHarness, resetToastStore, titlesIn } from './test-utils';
@@ -31,6 +31,34 @@ const latestPanHandlers = (): PanHandlers => {
     onChange: handler('onChange'),
     onFinalize: handler('onFinalize'),
   };
+};
+
+type SwipeTransform = { translateX?: number; translateY?: number }[];
+
+/**
+ * The Pan handlers and the swipe offset of the toast's latest render. The mock
+ * creates new shared values on every render, so both must come from the same
+ * render to see the same values.
+ */
+const captureSwipe = () => {
+  const handlers = latestPanHandlers();
+  const transformOf = (fn: () => { transform?: SwipeTransform }) =>
+    fn().transform;
+  const swipeStyle = (useAnimatedStyle as unknown as jest.Mock).mock.calls
+    .map(([fn]) => fn as () => { transform?: SwipeTransform })
+    .reverse()
+    .find((fn) => {
+      const [x, y] = transformOf(fn) ?? [];
+      return x?.translateX !== undefined && y?.translateY !== undefined;
+    });
+  if (!swipeStyle) {
+    throw new Error('No toast with swipeDirections rendered');
+  }
+  const offset = () => {
+    const [x, y] = transformOf(swipeStyle) ?? [];
+    return { x: x?.translateX, y: y?.translateY };
+  };
+  return { ...handlers, offset };
 };
 
 /** Swipes along the path of translations, then finishes any exit animation */
@@ -109,5 +137,60 @@ describe('swipeDirections', () => {
 
     expect(exits).toEqual([]);
     expect(titlesIn()).toEqual(['a']);
+  });
+
+  it('starts a new swipe from rest while the toast still springs back, as Sonner web does', () => {
+    render(<Toaster swipeDirections={['top', 'right', 'bottom', 'left']} />);
+    act(() => {
+      toast('a');
+    });
+    const toastSwipe = captureSwipe();
+
+    // A short swipe springs back; its return is still on the way at 30 pt
+    (withTiming as unknown as jest.Mock).mockReturnValueOnce(30);
+    act(() => {
+      toastSwipe.onBegin();
+      toastSwipe.onChange({ translationX: 30, translationY: 2 });
+      toastSwipe.onFinalize();
+    });
+    expect(toastSwipe.offset()).toEqual({ x: 30, y: 0 });
+
+    act(() => {
+      toastSwipe.onBegin();
+      toastSwipe.onChange({ translationX: 2, translationY: 10 });
+    });
+
+    expect(toastSwipe.offset()).toEqual({ x: 0, y: 10 });
+  });
+
+  it('lets a toast that slides out finish when it is touched again', () => {
+    render(<Toaster swipeDirections={['top', 'right', 'bottom', 'left']} />);
+    act(() => {
+      toast('a');
+    });
+    const toastSwipe = captureSwipe();
+    const withTimingMock = withTiming as unknown as jest.Mock;
+    withTimingMock.mockClear();
+    act(() => {
+      toastSwipe.onBegin();
+      toastSwipe.onChange({ translationX: 150, translationY: 0 });
+      toastSwipe.onFinalize();
+    });
+    const onExited = withTimingMock.mock.calls.find(
+      (call) => typeof call[2] === 'function'
+    )?.[2] as (isDone: boolean) => void;
+
+    // Touched again while it slides out
+    act(() => {
+      toastSwipe.onBegin();
+      toastSwipe.onChange({ translationX: 0, translationY: -40 });
+      toastSwipe.onFinalize();
+    });
+
+    expect(toastSwipe.offset()).toEqual({ x: 375, y: 0 });
+    act(() => {
+      onExited(true);
+    });
+    expect(titlesIn()).toEqual([]);
   });
 });
