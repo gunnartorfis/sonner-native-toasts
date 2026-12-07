@@ -43,6 +43,9 @@ export type ToastTheme = 'light' | 'dark' | 'system';
 
 export type ToastSwipeDirection = 'left' | 'up';
 
+/** A direction a toast can be swiped away in, as in Sonner web's `swipeDirections`. */
+export type SwipeDirection = 'top' | 'right' | 'bottom' | 'left';
+
 export type ToastVariant = 'success' | 'error' | 'warning' | 'info' | 'loading';
 
 export type ToastEntryExitAnimation =
@@ -192,6 +195,14 @@ export type ToasterProps = Omit<StyleProps, 'style'> & {
     loading?: React.ReactNode;
   };
   swipeToDismissDirection?: ToastSwipeDirection;
+  /**
+   * The directions a toast can be swiped away in, any combination of `top`,
+   * `right`, `bottom` and `left`, as in Sonner web. A swipe follows the axis
+   * the finger moves along first; in a direction that is not listed the toast
+   * moves with resistance and springs back. Takes precedence over
+   * `swipeToDismissDirection`.
+   */
+  swipeDirections?: SwipeDirection[];
   pauseWhenPageIsHidden?: boolean;
   enableStacking?: boolean;
   animation?: ToastAnimation;
@@ -233,6 +244,7 @@ export type StableToastContextType = Required<
   addToast: AddToastContextHandler;
   animation: ToastAnimation;
   maxFontSizeMultiplier?: number;
+  swipeDirections?: SwipeDirection[];
 };
 
 export type DynamicToastContextType = {

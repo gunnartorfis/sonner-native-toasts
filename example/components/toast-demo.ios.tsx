@@ -80,6 +80,7 @@ const ToastDemo: React.FC = () => {
           >
             <SwiftUIText modifiers={[tag('up')]}>Up</SwiftUIText>
             <SwiftUIText modifiers={[tag('left')]}>Left</SwiftUIText>
+            <SwiftUIText modifiers={[tag('all')]}>All</SwiftUIText>
           </Picker>
           <Picker
             label="Auto Wiggle"

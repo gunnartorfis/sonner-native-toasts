@@ -13,6 +13,13 @@ import Animated, {
 import { useToastContext } from './context';
 import { easeInOutCircFn } from './easings';
 import { webDeps } from './reanimated-deps';
+import {
+  elasticResistance,
+  getSwipeAxis,
+  getSwipeOffset,
+  shouldDismissSwipe,
+  type SwipeAxis,
+} from './swipe-utils';
 import type { ToastPosition, ToastProps } from './types';
 
 
@@ -44,10 +51,16 @@ export const ToastSwipeHandler: React.FC<
   position: positionProps,
   onPress,
 }) => {
-  const { width: windowWidth } = useWindowDimensions();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const translate = useSharedValue(0);
+  // swipeDirections: the toast moves along one axis, picked by the first
+  // movement, in both directions
+  const translateX = useSharedValue(0);
+  const translateY = useSharedValue(0);
+  const swipeAxis = useSharedValue<SwipeAxis | null>(null);
   const {
     swipeToDismissDirection: direction,
+    swipeDirections,
     position: positionCtx,
   } = useToastContext();
   const position = positionProps || positionCtx;
@@ -59,12 +72,36 @@ export const ToastSwipeHandler: React.FC<
       if (!enabled) {
         return;
       }
+      swipeAxis.value = null;
       runOnJS(onBegin)();
     })
     .onChange((event) => {
       'worklet';
 
       if (!enabled) {
+        return;
+      }
+
+      if (swipeDirections) {
+        if (swipeAxis.value === null) {
+          swipeAxis.value = getSwipeAxis(
+            event.translationX,
+            event.translationY
+          );
+        }
+        if (swipeAxis.value === 'x') {
+          translateX.value = getSwipeOffset(
+            'x',
+            event.translationX,
+            swipeDirections
+          );
+        } else if (swipeAxis.value === 'y') {
+          translateY.value = getSwipeOffset(
+            'y',
+            event.translationY,
+            swipeDirections
+          );
+        }
         return;
       }
 
@@ -90,6 +127,43 @@ export const ToastSwipeHandler: React.FC<
       'worklet';
 
       if (!enabled) {
+        return;
+      }
+
+      if (swipeDirections) {
+        const axis = swipeAxis.value;
+        swipeAxis.value = null;
+        const offset = axis === 'x' ? translateX.value : translateY.value;
+        if (
+          axis !== null &&
+          shouldDismissSwipe(axis, offset, swipeDirections, windowWidth)
+        ) {
+          const exitTo =
+            Math.sign(offset) * (axis === 'x' ? windowWidth : windowHeight);
+          const onExited = (isDone?: boolean) => {
+            'worklet';
+            if (isDone) {
+              runOnJS(onRemove)();
+            }
+          };
+          if (axis === 'x') {
+            translateX.value = withTiming(
+              exitTo,
+              { easing: Easing.inOut(Easing.ease) },
+              onExited
+            );
+          } else {
+            translateY.value = withTiming(
+              exitTo,
+              { easing: Easing.inOut(Easing.ease) },
+              onExited
+            );
+          }
+        } else {
+          translateX.value = withTiming(0, { easing: Easing.elastic(0.8) });
+          translateY.value = withTiming(0, { easing: Easing.elastic(0.8) });
+        }
+        runOnJS(onFinalize)();
         return;
       }
 
@@ -167,6 +241,29 @@ export const ToastSwipeHandler: React.FC<
 
   const isAndroid = Platform.OS === 'android';
   const animatedStyle = useAnimatedStyle(() => {
+    if (swipeDirections) {
+      return {
+        transform: [
+          { translateX: translateX.value },
+          { translateY: translateY.value },
+        ],
+        // Fades as `left` does sideways and as `up` does up or down
+        opacity: isAndroid
+          ? 1
+          : Math.max(
+              0,
+              Math.min(
+                interpolate(
+                  Math.abs(translateX.value),
+                  [0, windowWidth],
+                  [1, 0]
+                ),
+                interpolate(Math.abs(translateY.value), [0, 60], [1, 0])
+              )
+            ),
+      };
+    }
+
     const aStyle: ViewStyle = {
       transform: [
         direction === 'left'
@@ -189,7 +286,14 @@ export const ToastSwipeHandler: React.FC<
     }
 
     return aStyle;
-  }, webDeps([direction, translate, windowWidth]));
+  }, webDeps([
+    direction,
+    swipeDirections,
+    translate,
+    translateX,
+    translateY,
+    windowWidth,
+  ]));
 
   return (
     <GestureDetector gesture={Gesture.Race(tap, pan)}>
@@ -219,14 +323,3 @@ export const ToastSwipeHandler: React.FC<
     </GestureDetector>
   );
 };
-
-// Apply progressive elastic resistance (Apple-style)
-// This function provides diminishing returns as the drag distance increases
-function elasticResistance(distance: number) {
-  'worklet';
-  // Base resistance factor
-  const baseResistance = 0.4;
-  // Progressive dampening - the further you drag, the more resistance
-  const progressiveFactor = 1 / (1 + distance * 0.02);
-  return distance * baseResistance * progressiveFactor;
-}
