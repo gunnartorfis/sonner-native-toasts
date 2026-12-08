@@ -1,16 +1,22 @@
 const path = require('path');
-const { getConfig } = require('react-native-builder-bob/babel-config');
 const pkg = require('../package.json');
 
-const root = path.resolve(__dirname, '..');
+const sourceDirectory =
+  path.resolve(__dirname, '..', pkg['react-native-builder-bob'].source) +
+  path.sep;
 
-module.exports = function (api) {
-  api.cache(true);
-
-  return getConfig(
+module.exports = {
+  presets: ['babel-preset-expo'],
+  overrides: [
     {
-      presets: [['babel-preset-expo']],
+      // Metro also loads this config without a filename to calculate its cache key.
+      include: (filename) => filename?.startsWith(sourceDirectory) ?? false,
+      presets: [
+        [
+          'module:react-native-builder-bob/babel-preset',
+          { supportsStaticESM: true },
+        ],
+      ],
     },
-    { root, pkg }
-  );
+  ],
 };

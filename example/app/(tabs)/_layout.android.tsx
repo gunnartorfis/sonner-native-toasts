@@ -11,7 +11,7 @@ const TabsLayout: React.FC = () => {
           title: 'Home',
           headerShown: false,
           tabBarIcon: ({ color, size }) => (
-            <MaterialIcons name="home" size={size} color={color} />
+            <MaterialIcons name="home" size={size} style={{ color }} />
           ),
         }}
       />
@@ -21,7 +21,7 @@ const TabsLayout: React.FC = () => {
           title: 'Settings',
           headerShown: false,
           tabBarIcon: ({ color, size }) => (
-            <MaterialIcons name="settings" size={size} color={color} />
+            <MaterialIcons name="settings" size={size} style={{ color }} />
           ),
         }}
       />
