@@ -14,7 +14,7 @@ An opinionated toast component for React Native. A port of @emilkowalski's sonne
 - Title and description
 - Action button with a callback
 - Custom icons
-- Optionally dismissable with swipe, configurable left or up
+- Optionally dismissable with swipe, configurable left or up, or in any set of directions
 - Dismissable with toast.dismiss(), one or all toasts
 - Highly performant using Reanimated 3, 60 FPS
 - Dark mode built-in

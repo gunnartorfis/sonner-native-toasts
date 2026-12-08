@@ -40,6 +40,7 @@
 | gap                       | ✅            | ✅         |
 | icons                     | ✅            | ✅         |
 | `swipeToDismissDirection` | ✅            | ❌         |
+| `swipeDirections`         | ✅            | ✅         |
 | dir                       | ❌            | ✅         |
 | richColors                | ✅            | ✅         |
 | expand                    | 🕸️            | ✅         |

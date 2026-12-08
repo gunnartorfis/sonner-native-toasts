@@ -154,6 +154,7 @@ const ToasterUI: React.FC<
   offset = toastDefaultValues.offset,
   visibleToasts = toastDefaultValues.visibleToasts,
   swipeToDismissDirection = toastDefaultValues.swipeToDismissDirection,
+  swipeDirections,
   closeButton,
   invert,
   allowFontScaling,
@@ -213,6 +214,7 @@ const ToasterUI: React.FC<
       offset: offset ?? toastDefaultValues.offset,
       swipeToDismissDirection:
         swipeToDismissDirection ?? toastDefaultValues.swipeToDismissDirection,
+      swipeDirections,
       closeButton: closeButton ?? toastDefaultValues.closeButton,
       unstyled: toastOptions.unstyled ?? toastDefaultValues.unstyled,
       addToast: addToastInChannel,
@@ -238,6 +240,7 @@ const ToasterUI: React.FC<
       position,
       offset,
       swipeToDismissDirection,
+      swipeDirections,
       closeButton,
       toastOptions,
       invert,

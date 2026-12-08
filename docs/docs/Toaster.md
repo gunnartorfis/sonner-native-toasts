@@ -40,6 +40,15 @@ The `position` prop determines where the toasts are displayed on the screen.
 <Toaster position="bottom-center" />
 ```
 
+### Swipe to dismiss
+
+By default (`swipeToDismissDirection="up"`) a toast is swiped away towards the screen edge it is shown at; `"left"` swipes it to the left instead. To allow several directions, pass `swipeDirections`, as in Sonner web. A swipe follows the axis the finger moves along first; in a direction that is not listed, the toast moves with resistance and springs back.
+
+```tsx
+// Any combination of top, right, bottom and left
+<Toaster swipeDirections={['top', 'right', 'bottom', 'left']} />
+```
+
 ### Enter / Exit animations
 
 Customize how toasts enter and leave by passing the `animation` prop. Each side (`enter` / `exit`) accepts any value that `react-native-reanimated`'s `entering` / `exiting` props accept: a preset (`FadeIn`, `SlideInUp`, …), a `Keyframe`, or a custom worklet function returning `{ initialValues, animations }`.
@@ -239,6 +248,7 @@ toast.success('Saved!', {
 | icons                            |                                     Changes the default icons                                      |          `-` |
 | pauseWhenPageIsHidden            |                        Pauses toast timers when the app enters background.                         |      `false` |
 | `swipeToDismissDirection`        |                             Swipe direction to dismiss (`left`, `up`).                             |         `up` |
+| `swipeDirections`                | Directions to dismiss in, any of `top`, `right`, `bottom`, `left`, as in Sonner web. Takes precedence over `swipeToDismissDirection`. |          `-` |
 | id                               |         Channel name. A named Toaster renders only toasts sent to it via `toasterId`.               |          `-` |
 | fullWindowOverlay                |       iOS only. Set `false` to render inline instead of inside `FullWindowOverlay`.                 |       `true` |
 | ToasterOverlayWrapper            |                                Custom component to wrap the Toaster.                               |        `div` |

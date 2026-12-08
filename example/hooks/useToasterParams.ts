@@ -7,11 +7,19 @@ import {
 } from 'react-native-reanimated';
 import {
   type AutoWiggle,
+  type SwipeDirection,
   type ToastAnimation,
   type ToastPosition,
   type ToastSwipeDirection,
   type ToastTheme,
 } from 'sonner-native';
+
+const ALL_SWIPE_DIRECTIONS: SwipeDirection[] = [
+  'top',
+  'right',
+  'bottom',
+  'left',
+];
 
 export type ToasterAnimationKey = 'default' | 'fade' | 'slide';
 
@@ -61,8 +69,12 @@ export function useToasterParams() {
   const position = (params.position as ToastPosition) || 'top-center';
   const stackingEnabled = params.stacking !== 'false';
   const theme = (params.theme as ToastTheme) || 'system';
-  const swipeDirection =
-    (params.swipeDirection as ToastSwipeDirection) || 'up';
+  // `up` and `left` use `swipeToDismissDirection`, `all` uses `swipeDirections`
+  const swipeDirection = params.swipeDirection || 'up';
+  const swipeToDismissDirection: ToastSwipeDirection =
+    swipeDirection === 'left' ? 'left' : 'up';
+  const swipeDirections =
+    swipeDirection === 'all' ? ALL_SWIPE_DIRECTIONS : undefined;
   const closeButton = params.closeButton !== 'false';
   const visibleToasts = parseInt(params.visibleToasts || '4', 10);
   const autoWiggle = (params.autoWiggle as AutoWiggle) || 'toast-change';
@@ -85,6 +97,8 @@ export function useToasterParams() {
     stackingEnabled,
     theme,
     swipeDirection,
+    swipeToDismissDirection,
+    swipeDirections,
     closeButton,
     visibleToasts,
     autoWiggle,

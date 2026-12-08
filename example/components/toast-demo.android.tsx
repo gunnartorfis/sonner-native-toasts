@@ -170,6 +170,7 @@ const ToastDemo: React.FC = () => {
               options={[
                 { label: 'Up', value: 'up' },
                 { label: 'Left', value: 'left' },
+                { label: 'All', value: 'all' },
               ]}
               onSelect={(v) => setParam('swipeDirection', v)}
             />

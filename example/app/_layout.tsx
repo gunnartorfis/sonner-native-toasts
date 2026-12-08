@@ -31,7 +31,8 @@ const RootLayout: React.FC = () => {
     position,
     stackingEnabled,
     theme,
-    swipeDirection,
+    swipeToDismissDirection,
+    swipeDirections,
     closeButton,
     visibleToasts,
     autoWiggle,
@@ -84,7 +85,8 @@ const RootLayout: React.FC = () => {
         </Stack>
         <Toaster
           position={position}
-          swipeToDismissDirection={swipeDirection}
+          swipeToDismissDirection={swipeToDismissDirection}
+          swipeDirections={swipeDirections}
           visibleToasts={visibleToasts}
           closeButton={closeButton}
           autoWiggleOnUpdate={autoWiggle}
