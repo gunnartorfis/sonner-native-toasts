@@ -1,5 +1,21 @@
 # Changelog
 
+# [0.28.0](https://github.com/gunnartorfis/sonner-native-toasts/compare/v0.27.0...v0.28.0) (2026-12-08)
+
+
+### Bug Fixes
+
+* allow disabling toast enter and exit animations ([1d7e65f](https://github.com/gunnartorfis/sonner-native-toasts/commit/1d7e65f45a1e7dd3fbb20c14f742019f80ae6f4d))
+* let touches pass through full-width toast wrappers ([ebc2e9b](https://github.com/gunnartorfis/sonner-native-toasts/commit/ebc2e9bb83d3a5669c08170d11f78c048d851972))
+* move pointerEvents to view style ([64e2cbc](https://github.com/gunnartorfis/sonner-native-toasts/commit/64e2cbcddff483e6048cc37d3565542de4a42ff0))
+* only pass Reanimated hook dependencies on web ([2b45163](https://github.com/gunnartorfis/sonner-native-toasts/commit/2b451632f4dc5799c00332824785caa3ad0d5a28)), closes [#384](https://github.com/gunnartorfis/sonner-native-toasts/issues/384)
+* start a swipe from rest and let a swipe-out finish, as Sonner web does ([c5170b9](https://github.com/gunnartorfis/sonner-native-toasts/commit/c5170b97fcd765f67433215486a4ed9981bbac19))
+
+
+### Features
+
+* add swipeDirections to swipe toasts away in several directions ([83b80a9](https://github.com/gunnartorfis/sonner-native-toasts/commit/83b80a9d73fead035bd281b3e67c757749e8d5d8))
+
 # [0.27.0](https://github.com/gunnartorfis/sonner-native-toasts/compare/v0.26.5...v0.27.0) (2026-08-15)
 
 
