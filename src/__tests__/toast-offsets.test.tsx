@@ -57,4 +57,26 @@ describe('offsets of toasts with different heights', () => {
   it('places each bottom-center toast above the newer toasts below it', () => {
     expect(offsetsFor('bottom-center')).toEqual([0, -110, -180]);
   });
+
+  it.each([
+    { position: 'top-center', expected: 110 },
+    { position: 'bottom-center', expected: -110 },
+  ] as const)(
+    'counts the height of a toast with id 0 in $position',
+    ({ position, expected }) => {
+      render(<Toaster position={position} gap={GAP} />);
+      act(() => {
+        toast('Older', { id: 'older' });
+        toast('Newer', { id: 0 });
+      });
+      act(() => {
+        toastStore.setToastHeight('older', 40);
+        toastStore.setToastHeight(0, 100);
+      });
+
+      expect(calculateToastPosition(mockPositionArgs.get('older')!)).toBe(
+        expected
+      );
+    }
+  );
 });
