@@ -9,30 +9,12 @@ describe('position-utils', () => {
       { id: 'toast-3', title: 'Toast 3', variant: 'info', index: 2, numberOfToasts: 3, orderedToastIds: ['toast-1', 'toast-2', 'toast-3'] },
     ];
 
-    it('should return normal order for top-center with stacking', () => {
-      // With stacking enabled, toasts are returned as-is (already in rendering order)
-      const result = getOrderedToastIds(mockToasts, 'top-center', true);
-      expect(result).toEqual(['toast-1', 'toast-2', 'toast-3']);
-    });
-
-    it('should return normal order for bottom-center with stacking', () => {
-      const result = getOrderedToastIds(mockToasts, 'bottom-center', true);
-      expect(result).toEqual(['toast-1', 'toast-2', 'toast-3']);
-    });
-
-    it('should return normal order for bottom-center without stacking', () => {
-      const result = getOrderedToastIds(mockToasts, 'bottom-center', false);
-      expect(result).toEqual(['toast-1', 'toast-2', 'toast-3']);
-    });
-
-    it('should return reversed order for top-center without stacking', () => {
-      const result = getOrderedToastIds(mockToasts, 'top-center', false);
-      expect(result).toEqual(['toast-3', 'toast-2', 'toast-1']);
-    });
-
-    it('should return normal order for center without stacking (mirrors bottom-center)', () => {
-      const result = getOrderedToastIds(mockToasts, 'center', false);
-      expect(result).toEqual(['toast-1', 'toast-2', 'toast-3']);
+    it('should return the ids in rendering order', () => {
+      expect(getOrderedToastIds(mockToasts)).toEqual([
+        'toast-1',
+        'toast-2',
+        'toast-3',
+      ]);
     });
   });
 
@@ -181,7 +163,7 @@ describe('position-utils', () => {
         expect(result).toBe(centerShift);
       });
 
-      it('should mirror bottom-center stacking offsets behind the front', () => {
+      it('should offset stacked toasts behind the front by stackGap', () => {
         const result = calculateToastPosition({
           ...baseParams,
           index: 0,
@@ -189,11 +171,11 @@ describe('position-utils', () => {
           position,
         });
 
-        // bottom-center calc for index 0 = -36, plus centerShift = -40
-        expect(result).toBe(centerShift + -36);
+        // Two toasts behind the front: 2 * stackGap (8) above its top edge
+        expect(result).toBe(centerShift + -(2 * 8));
       });
 
-      it('should mirror bottom-center non-stacking layout', () => {
+      it('should place a non-stacked toast its own height plus the gap above the next', () => {
         const result = calculateToastPosition({
           ...baseParams,
           index: 1,
@@ -201,8 +183,8 @@ describe('position-utils', () => {
           position,
         });
 
-        // bottom-center non-stacking for index 1 = -(80 + 14) = -94, plus shift
-        expect(result).toBe(centerShift + -(80 + 14));
+        // toast-2 height (70) + gap (14) above the top edge of the front toast
+        expect(result).toBe(centerShift + -(70 + 14));
       });
 
       it('should use stackGap in expanded mode like bottom-center', () => {
@@ -215,7 +197,50 @@ describe('position-utils', () => {
           stackGap: 8,
         });
 
-        expect(result).toBe(centerShift + -(80 + 8));
+        expect(result).toBe(centerShift + -(70 + 8));
+      });
+    });
+
+    describe('center position with different heights', () => {
+      // Center toasts hang from the screen midline by their top edge, so a toast
+      // covers the range from its offset to its offset plus its height.
+      const edgesOf = (heights: number[], enableStacking: boolean) => {
+        const ids = heights.map((_, index) => `toast-${index}`);
+        return heights.map((height, index) => {
+          const top = calculateToastPosition({
+            index,
+            numberOfToasts: heights.length,
+            enableStacking,
+            position: 'center',
+            allToastHeights: Object.fromEntries(
+              ids.map((id, i) => [id, heights[i]!])
+            ),
+            gap: 10,
+            orderedToastIds: ids,
+            isExpanded: false,
+            stackGap: 8,
+          });
+          return { top, bottom: top + height };
+        });
+      };
+
+      it.each([
+        { name: 'oldest toast is the tallest', heights: [100, 60, 40] },
+        { name: 'newest toast is the tallest', heights: [40, 60, 100] },
+      ])('keeps the gap between toasts when the $name', ({ heights }) => {
+        const [oldest, middle, newest] = edgesOf(heights, false);
+
+        expect(newest!.top).toBe(-heights[2]! / 2);
+        expect(newest!.top - middle!.bottom).toBe(10);
+        expect(middle!.top - oldest!.bottom).toBe(10);
+      });
+
+      it('lets each stacked toast peek out above the one in front', () => {
+        const [oldest, middle, newest] = edgesOf([100, 60, 40], true);
+
+        expect(newest!.top).toBe(-20);
+        expect(newest!.top - middle!.top).toBe(8);
+        expect(middle!.top - oldest!.top).toBe(8);
       });
     });
 
