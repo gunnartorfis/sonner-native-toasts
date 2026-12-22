@@ -191,14 +191,8 @@ export const ToastSwipeHandler: React.FC<
 
       if (direction === 'left') {
         const threshold = -windowWidth * 0.25;
-        const shouldDismiss = translate.value < threshold;
-
-        if (Math.abs(translate.value) < 16) {
-          translate.value = withTiming(0, {
-            easing: Easing.elastic(0.8),
-          });
-          return;
-        }
+        const shouldDismiss =
+          translate.value <= -16 && translate.value < threshold;
 
         if (shouldDismiss) {
           translate.value = withTiming(

@@ -5,9 +5,8 @@ import { toast } from '../toast-fns';
 import { Toaster } from '../toaster';
 import { createToasterHarness, resetToastStore, titlesIn } from './test-utils';
 
-// Swipes with `swipeDirections`: fires the handlers the toast registered on its
-// latest Pan gesture, as a finger would, then finishes the exit animation by
-// calling the callback the toast passed to withTiming (the mock never runs it).
+// Fire the latest Pan handlers, then finish any exit animation by calling
+// the callback passed to withTiming (the mock never runs it).
 
 type PanEvent = { translationX: number; translationY: number };
 type PanHandlers = {
@@ -84,7 +83,7 @@ const swipe = (path: PanEvent[]) => {
   return exits.map(([exitTo]) => exitTo as number);
 };
 
-describe('swipeDirections', () => {
+describe('toast swipes', () => {
   const { render, cleanup } = createToasterHarness();
 
   beforeEach(() => {
@@ -92,6 +91,25 @@ describe('swipeDirections', () => {
     jest.clearAllTimers();
   });
   afterEach(cleanup);
+
+  it('resumes auto-dismiss after a left swipe returns near its starting point', () => {
+    render(<Toaster swipeToDismissDirection="left" />);
+    act(() => {
+      toast('Hello world', { duration: 2000 });
+    });
+
+    const exits = swipe([
+      { translationX: -40, translationY: 0 },
+      { translationX: -5, translationY: 0 },
+    ]);
+
+    expect(exits).toEqual([]);
+    expect(titlesIn()).toEqual(['Hello world']);
+    act(() => {
+      jest.advanceTimersByTime(3000);
+    });
+    expect(titlesIn()).toEqual([]);
+  });
 
   it.each([
     ['right', { translationX: 150, translationY: 10 }, 375],
