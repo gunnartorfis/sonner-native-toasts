@@ -1,8 +1,10 @@
 import { act, type ReactElement } from 'react';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import TestRenderer from 'react-test-renderer';
 import { Positioner } from '../positioner';
 import { Toaster } from '../toaster';
 import { toast } from '../toast-fns';
+import { ToastIcon } from '../toast-icon';
 import type { ToastPosition } from '../types';
 import { cleanupToasterRenderers, resetToastStore } from './test-utils';
 
@@ -50,6 +52,94 @@ describe('Toaster (render)', () => {
     const json = textOf(renderer);
     expect(json).toContain('Title here');
     expect(json).toContain('Some description');
+  });
+
+  it.each([
+    { icon: '🎉', action: 'Undo', cancel: 0 },
+    { icon: 0, action: 0, cancel: 'Cancel' },
+  ])(
+    'renders primitive slots in Text with the configured font scaling (%j)',
+    (slots) => {
+      const renderer = renderToaster(
+        <Toaster allowFontScaling={false} maxFontSizeMultiplier={1.5} />
+      );
+      act(() => {
+        toast('Saved', slots);
+      });
+
+      const texts = renderer.root.findAllByType(Text);
+      expect(texts.map((node) => node.props.children)).toEqual([
+        slots.icon,
+        'Saved',
+        slots.action,
+        slots.cancel,
+      ]);
+      for (const node of texts) {
+        expect(node.props.allowFontScaling).toBe(false);
+        expect(node.props.maxFontSizeMultiplier).toBe(1.5);
+      }
+    }
+  );
+
+  it('wraps global variant and loading icon text, including zero', () => {
+    const renderer = renderToaster(
+      <Toaster icons={{ success: '✓', loading: 0 }} />
+    );
+    act(() => {
+      toast.success('Saved');
+      toast.loading('Saving');
+    });
+
+    const texts = renderer.root.findAllByType(Text);
+    expect(texts.map((node) => node.props.children)).toEqual(
+      expect.arrayContaining(['✓', 0])
+    );
+  });
+
+  it('keeps custom elements outside Text and respects hidden global icons', () => {
+    const renderer = renderToaster(
+      <Toaster icons={{ success: null, loading: null }} />
+    );
+    act(() => {
+      toast.success('Saved', { action: <View testID="custom-action" /> });
+      toast.loading('Saving');
+    });
+
+    const custom = renderer.root.findByProps({ testID: 'custom-action' });
+    expect(custom.parent?.type).toBe(View);
+    expect(renderer.root.findAllByType(ToastIcon)).toHaveLength(0);
+    expect(renderer.root.findAllByType(ActivityIndicator)).toHaveLength(0);
+  });
+
+  it('keeps action and cancel callbacks and dismisses on cancel', () => {
+    const renderer = renderToaster(<Toaster />);
+    const onAction = jest.fn();
+    const onCancel = jest.fn();
+    const onDismiss = jest.fn();
+    act(() => {
+      toast('Saved', {
+        action: { label: 'Undo', onClick: onAction },
+        cancel: { label: 'Cancel', onClick: onCancel },
+        onDismiss,
+      });
+    });
+
+    const press = (label: string) => {
+      const button = renderer.root.find(
+        (node) =>
+          node.type === Pressable &&
+          node.findByType(Text).props.children === label
+      );
+      act(() => {
+        button.props.onPress();
+      });
+    };
+    press('Undo');
+    expect(onAction).toHaveBeenCalledTimes(1);
+    expect(onDismiss).not.toHaveBeenCalled();
+    press('Cancel');
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
   describe('position bucketing', () => {
