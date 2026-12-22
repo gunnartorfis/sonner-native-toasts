@@ -47,7 +47,7 @@ success or error state:
 ```tsx
 toast.promise(upload(file), {
   loading: 'Uploading…',
-  success: 'Uploaded',
+  success: () => 'Uploaded',
   error: 'Upload failed',
   toasterId: 'sheet',
 });
