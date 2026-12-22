@@ -1,19 +1,10 @@
 import { ESTIMATED_TOAST_HEIGHT } from './constants';
 import type { ToastPosition, ToastProps } from './types';
 
+// toasts are already in rendering order (reversed by orderToastsFromPosition for top-center)
 export const getOrderedToastIds = (
-  toasts: ToastProps[],
-  position: ToastPosition,
-  enableStacking: boolean
-): Array<string | number> => {
-  if (enableStacking) {
-    // toasts are already in rendering order (reversed by orderToastsFromPosition for top-center)
-    return toasts.map((t) => t.id);
-  }
-  return position === 'top-center'
-    ? toasts.map((t) => t.id).reverse()
-    : toasts.map((t) => t.id);
-};
+  toasts: ToastProps[]
+): Array<string | number> => toasts.map((t) => t.id);
 
 export const calculateToastPosition = ({
   index,
@@ -39,14 +30,16 @@ export const calculateToastPosition = ({
   'worklet';
   const effectiveEnableStacking = enableStacking && !isExpanded;
 
-  // Center anchors at top:50% of the screen (top edge of toast = center line).
-  // Shift by -frontHeight/2 so the front toast is visually centered on the line.
+  // Center anchors at top:50% of the screen (top edge of toast = center line),
+  // while the offsets below are measured between bottom edges. Shift by
+  // frontHeight/2 - currentHeight so the front toast is visually centered on
+  // the line and the others keep their distance from it whatever their height.
   const centerShift =
     position === 'center'
-      ? -(
-          (allToastHeights[orderedToastIds[numberOfToasts - 1]!] ||
-            ESTIMATED_TOAST_HEIGHT) / 2
-        )
+      ? (allToastHeights[orderedToastIds[numberOfToasts - 1]!] ||
+          ESTIMATED_TOAST_HEIGHT) /
+          2 -
+        (allToastHeights[orderedToastIds[index]!] || ESTIMATED_TOAST_HEIGHT)
       : 0;
 
   if (effectiveEnableStacking) {
@@ -73,7 +66,7 @@ export const calculateToastPosition = ({
     let totalOffset = 0;
     for (let i = 0; i < index; i++) {
       const toastId = orderedToastIds[i];
-      if (!toastId) {
+      if (toastId === undefined) {
         continue;
       }
       const height = allToastHeights[toastId] || ESTIMATED_TOAST_HEIGHT;
@@ -86,7 +79,7 @@ export const calculateToastPosition = ({
   let totalOffset = 0;
   for (let i = numberOfToasts - 1; i > index; i--) {
     const toastId = orderedToastIds[i];
-    if (!toastId) {
+    if (toastId === undefined) {
       continue;
     }
     const height = allToastHeights[toastId] || ESTIMATED_TOAST_HEIGHT;

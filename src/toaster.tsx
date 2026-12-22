@@ -326,11 +326,7 @@ const ToasterUI: React.FC<
         positionsCache.delete(currentPosition);
         continue;
       }
-      const orderedToastIds = getOrderedToastIds(
-        toastsForPosition,
-        currentPosition,
-        enableStacking
-      );
+      const orderedToastIds = getOrderedToastIds(toastsForPosition);
       // Read-then-overwrite per key: an interrupted render leaves every
       // entry either previous or freshly computed — both valid baselines
       // for the next render's identity comparison. The map is bounded by
@@ -349,7 +345,7 @@ const ToasterUI: React.FC<
       data.push(entry);
     }
     return data;
-  }, [positionsCache, toasts, position, enableStacking]);
+  }, [positionsCache, toasts, position]);
 
   return (
     <ToastContext.Provider value={value}>
