@@ -438,10 +438,14 @@ class ToastStore {
       variant = 'success';
     } catch (error) {
       if (!isCurrent()) return;
-      title =
-        typeof promiseOptions.error === 'function'
-          ? promiseOptions.error(error)
-          : (promiseOptions.error ?? 'Error');
+      // A failed error formatter must still let the loader settle and close.
+      try {
+        const format = promiseOptions.error;
+        title =
+          (typeof format === 'function' ? format(error) : format) ?? 'Error';
+      } catch {
+        title = 'Error';
+      }
       variant = 'error';
     }
 
