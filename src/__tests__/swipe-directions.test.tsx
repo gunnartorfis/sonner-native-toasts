@@ -12,7 +12,7 @@ type PanEvent = { translationX: number; translationY: number };
 type PanHandlers = {
   onBegin: () => void;
   onChange: (event: PanEvent) => void;
-  onFinalize: () => void;
+  onFinalize: (event: PanEvent, success: boolean) => void;
 };
 
 const latestPanHandlers = (): PanHandlers => {
@@ -47,21 +47,21 @@ const captureSwipe = () => {
     .map(([fn]) => fn as () => { transform?: SwipeTransform })
     .reverse()
     .find((fn) => {
-      const [x, y] = transformOf(fn) ?? [];
-      return x?.translateX !== undefined && y?.translateY !== undefined;
+      const [first] = transformOf(fn) ?? [];
+      return first?.translateX !== undefined || first?.translateY !== undefined;
     });
   if (!swipeStyle) {
-    throw new Error('No toast with swipeDirections rendered');
+    throw new Error('No swipe handler rendered');
   }
   const offset = () => {
     const [x, y] = transformOf(swipeStyle) ?? [];
-    return { x: x?.translateX, y: y?.translateY };
+    return { x: x?.translateX ?? 0, y: y?.translateY ?? x?.translateY ?? 0 };
   };
   return { ...handlers, offset };
 };
 
 /** Swipes along the path of translations, then finishes any exit animation */
-const swipe = (path: PanEvent[]) => {
+const swipe = (path: [PanEvent, ...PanEvent[]], success = true) => {
   const { onBegin, onChange, onFinalize } = latestPanHandlers();
   const withTimingMock = withTiming as unknown as jest.Mock;
   withTimingMock.mockClear();
@@ -70,7 +70,7 @@ const swipe = (path: PanEvent[]) => {
     for (const event of path) {
       onChange(event);
     }
-    onFinalize();
+    onFinalize(path[path.length - 1]!, success);
   });
   const exits = withTimingMock.mock.calls.filter(
     (call) => typeof call[2] === 'function'
@@ -92,24 +92,79 @@ describe('toast swipes', () => {
   });
   afterEach(cleanup);
 
-  it('resumes auto-dismiss after a left swipe returns near its starting point', () => {
-    render(<Toaster swipeToDismissDirection="left" />);
-    act(() => {
-      toast('Hello world', { duration: 2000 });
-    });
-
-    const exits = swipe([
-      { translationX: -40, translationY: 0 },
-      { translationX: -5, translationY: 0 },
-    ]);
-
-    expect(exits).toEqual([]);
-    expect(titlesIn()).toEqual(['Hello world']);
-    act(() => {
-      jest.advanceTimersByTime(3000);
-    });
-    expect(titlesIn()).toEqual([]);
+  const horizontal = (translationX: number) => ({
+    translationX,
+    translationY: 0,
   });
+  const vertical = (translationY: number) => ({
+    translationX: 0,
+    translationY,
+  });
+
+  it.each([
+    ['left', 'top-center', horizontal(-150), horizontal(-5)],
+    ['left', 'top-center', horizontal(-150), horizontal(0)],
+    ['left', 'top-center', horizontal(-150), horizontal(20)],
+    ['up', 'top-center', vertical(-40), vertical(0)],
+    ['up', 'bottom-center', vertical(40), vertical(0)],
+  ] as const)(
+    'resumes auto-dismiss after swiping %s at %s from %j back to %j',
+    (direction, position, start, end) => {
+      render(
+        <Toaster swipeToDismissDirection={direction} position={position} />
+      );
+      act(() => {
+        toast('a', { duration: 2000 });
+      });
+
+      expect(swipe([start, end])).toEqual([]);
+      expect(titlesIn()).toEqual(['a']);
+      act(() => {
+        jest.advanceTimersByTime(3000);
+      });
+      expect(titlesIn()).toEqual([]);
+    }
+  );
+
+  const dismissingSwipes = [
+    [
+      'left',
+      <Toaster swipeToDismissDirection="left" />,
+      horizontal(-150),
+      { x: -375, y: 0 },
+    ],
+    [
+      'up',
+      <Toaster swipeToDismissDirection="up" position="top-center" />,
+      vertical(-40),
+      { x: 0, y: -375 },
+    ],
+    [
+      'right',
+      <Toaster swipeDirections={['right']} />,
+      horizontal(150),
+      { x: 375, y: 0 },
+    ],
+  ] as const;
+
+  it.each(dismissingSwipes)(
+    'returns a cancelled %s swipe to rest and resumes auto-dismiss',
+    (_, toaster, movement) => {
+      render(toaster);
+      act(() => {
+        toast('a', { duration: 2000 });
+      });
+
+      const toastSwipe = captureSwipe();
+      expect(swipe([movement], false)).toEqual([]);
+      expect(toastSwipe.offset()).toEqual({ x: 0, y: 0 });
+      expect(titlesIn()).toEqual(['a']);
+      act(() => {
+        jest.advanceTimersByTime(3000);
+      });
+      expect(titlesIn()).toEqual([]);
+    }
+  );
 
   it.each([
     ['right', { translationX: 150, translationY: 10 }, 375],
@@ -168,8 +223,9 @@ describe('toast swipes', () => {
     (withTiming as unknown as jest.Mock).mockReturnValueOnce(30);
     act(() => {
       toastSwipe.onBegin();
-      toastSwipe.onChange({ translationX: 30, translationY: 2 });
-      toastSwipe.onFinalize();
+      const movement = { translationX: 30, translationY: 2 };
+      toastSwipe.onChange(movement);
+      toastSwipe.onFinalize(movement, true);
     });
     expect(toastSwipe.offset()).toEqual({ x: 30, y: 0 });
 
@@ -181,34 +237,39 @@ describe('toast swipes', () => {
     expect(toastSwipe.offset()).toEqual({ x: 0, y: 10 });
   });
 
-  it('lets a toast that slides out finish when it is touched again', () => {
-    render(<Toaster swipeDirections={['top', 'right', 'bottom', 'left']} />);
-    act(() => {
-      toast('a');
-    });
-    const toastSwipe = captureSwipe();
-    const withTimingMock = withTiming as unknown as jest.Mock;
-    withTimingMock.mockClear();
-    act(() => {
-      toastSwipe.onBegin();
-      toastSwipe.onChange({ translationX: 150, translationY: 0 });
-      toastSwipe.onFinalize();
-    });
-    const onExited = withTimingMock.mock.calls.find(
-      (call) => typeof call[2] === 'function'
-    )?.[2] as (isDone: boolean) => void;
+  it.each(dismissingSwipes)(
+    'lets a toast swiped %s finish dismissing when touched again',
+    (_, toaster, movement, exitTo) => {
+      render(toaster);
+      act(() => {
+        toast('a');
+      });
+      const toastSwipe = captureSwipe();
+      const withTimingMock = withTiming as unknown as jest.Mock;
+      withTimingMock.mockClear();
+      act(() => {
+        toastSwipe.onBegin();
+        toastSwipe.onChange(movement);
+        toastSwipe.onFinalize(movement, true);
+      });
+      const onExited = withTimingMock.mock.calls.find(
+        (call) => typeof call[2] === 'function'
+      )?.[2] as (isDone: boolean) => void;
 
-    // Touched again while it slides out
-    act(() => {
-      toastSwipe.onBegin();
-      toastSwipe.onChange({ translationX: 0, translationY: -40 });
-      toastSwipe.onFinalize();
-    });
+      // Touched again while it slides out
+      act(() => {
+        const retouch = { translationX: 0, translationY: -40 };
+        toastSwipe.onBegin();
+        toastSwipe.onChange(retouch);
+        toastSwipe.onFinalize(retouch, false);
+      });
 
-    expect(toastSwipe.offset()).toEqual({ x: 375, y: 0 });
-    act(() => {
-      onExited(true);
-    });
-    expect(titlesIn()).toEqual([]);
-  });
+      expect(toastSwipe.offset()).toEqual(exitTo);
+      expect(withTimingMock).toHaveBeenCalledTimes(1);
+      act(() => {
+        onExited(true);
+      });
+      expect(titlesIn()).toEqual([]);
+    }
+  );
 });

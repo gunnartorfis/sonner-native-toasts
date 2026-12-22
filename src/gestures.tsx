@@ -72,33 +72,29 @@ export const ToastSwipeHandler: React.FC<
     .onBegin(() => {
       'worklet';
 
-      if (!enabled) {
+      if (!enabled || isSwipingOut.value) {
         return;
       }
       if (swipeDirections) {
-        if (isSwipingOut.value) {
-          return;
-        }
         // As in Sonner web, a new touch puts the toast back at rest, also
         // while it still springs back from the last swipe (setting a value
         // stops a running animation), so the swipe moves only along its axis
         translateX.value = 0;
         translateY.value = 0;
         swipeAxis.value = null;
+      } else {
+        translate.value = 0;
       }
       runOnJS(onBegin)();
     })
     .onChange((event) => {
       'worklet';
 
-      if (!enabled) {
+      if (!enabled || isSwipingOut.value) {
         return;
       }
 
       if (swipeDirections) {
-        if (isSwipingOut.value) {
-          return;
-        }
         if (swipeAxis.value === null) {
           swipeAxis.value = getSwipeAxis(
             event.translationX,
@@ -121,53 +117,43 @@ export const ToastSwipeHandler: React.FC<
         return;
       }
 
-      if (direction === 'left' && event.translationX < 0) {
-        translate.value = event.translationX;
+      if (direction === 'left') {
+        translate.value = Math.min(event.translationX, 0);
       } else if (direction === 'up') {
         const isBottomPosition = position === 'bottom-center';
         const rawTranslation = event.translationY * (isBottomPosition ? -1 : 1);
-
-        // Define correct and wrong directions based on position
-        const isCorrectDirection = rawTranslation < 0; // negative means correct dismissal direction
-        const isWrongDirection = rawTranslation > 0; // positive means wrong direction
-
-        if (isCorrectDirection) {
-          // Allow full movement in correct direction
-          translate.value = rawTranslation;
-        } else if (isWrongDirection) {
-          translate.value = elasticResistance(rawTranslation);
-        }
+        translate.value =
+          rawTranslation > 0 ? elasticResistance(rawTranslation) : rawTranslation;
       }
     })
-    .onFinalize(() => {
+    .onFinalize((_event, success) => {
       'worklet';
 
-      if (!enabled) {
+      if (!enabled || isSwipingOut.value) {
         return;
       }
 
-      if (swipeDirections) {
-        if (isSwipingOut.value) {
-          return;
+      const onExited = (isDone?: boolean) => {
+        'worklet';
+        if (isDone) {
+          runOnJS(onRemove)();
+        } else {
+          isSwipingOut.value = false;
         }
+      };
+
+      if (swipeDirections) {
         const axis = swipeAxis.value;
         swipeAxis.value = null;
         const offset = axis === 'x' ? translateX.value : translateY.value;
         if (
+          success &&
           axis !== null &&
           shouldDismissSwipe(axis, offset, swipeDirections, windowWidth)
         ) {
           const exitTo =
             Math.sign(offset) * (axis === 'x' ? windowWidth : windowHeight);
           isSwipingOut.value = true;
-          const onExited = (isDone?: boolean) => {
-            'worklet';
-            if (isDone) {
-              runOnJS(onRemove)();
-            } else {
-              isSwipingOut.value = false;
-            }
-          };
           if (axis === 'x') {
             translateX.value = withTiming(
               exitTo,
@@ -185,63 +171,25 @@ export const ToastSwipeHandler: React.FC<
           translateX.value = withTiming(0, { easing: Easing.elastic(0.8) });
           translateY.value = withTiming(0, { easing: Easing.elastic(0.8) });
         }
-        runOnJS(onFinalize)();
-        return;
-      }
-
-      if (direction === 'left') {
-        const threshold = -windowWidth * 0.25;
+      } else {
         const shouldDismiss =
-          translate.value <= -16 && translate.value < threshold;
-
-        if (shouldDismiss) {
+          direction === 'left'
+            ? translate.value <= -16 && translate.value < -windowWidth * 0.25
+            : translate.value < -16;
+        if (success && shouldDismiss) {
+          isSwipingOut.value = true;
           translate.value = withTiming(
             -windowWidth,
-            {
-              easing: Easing.inOut(Easing.ease),
-            },
-            (isDone) => {
-              if (isDone) {
-                runOnJS(onRemove)();
-              }
-            }
+            { easing: Easing.inOut(Easing.ease) },
+            onExited
           );
-        } else {
-          translate.value = withTiming(0, {
-            easing: Easing.elastic(0.8),
-          });
-        }
-      } else if (direction === 'up') {
-        const threshold = -16;
-        const shouldDismiss = translate.value < threshold;
-        const isWrongDirection = translate.value > 0;
-
-        // If dragged in wrong direction, always spring back
-        if (isWrongDirection) {
+        } else if (direction === 'up' && translate.value > 0) {
           translate.value = withTiming(0, {
             easing: Easing.elastic(0.8),
             duration: 400,
           });
-        } else if (Math.abs(translate.value) < 16) {
-          translate.value = withTiming(0, {
-            easing: Easing.elastic(0.8),
-          });
-        } else if (shouldDismiss) {
-          translate.value = withTiming(
-            -windowWidth,
-            {
-              easing: Easing.inOut(Easing.ease),
-            },
-            (isDone) => {
-              if (isDone) {
-                runOnJS(onRemove)();
-              }
-            }
-          );
         } else {
-          translate.value = withTiming(0, {
-            easing: Easing.elastic(0.8),
-          });
+          translate.value = withTiming(0, { easing: Easing.elastic(0.8) });
         }
       }
 
