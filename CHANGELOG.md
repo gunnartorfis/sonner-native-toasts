@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.28.1](https://github.com/gunnartorfis/sonner-native-toasts/compare/v0.28.0...v0.28.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* correct offsets for toasts of different heights ([7809a36](https://github.com/gunnartorfis/sonner-native-toasts/commit/7809a364b34a2afb1d7ac62cf260926d83b2f93d))
+* count toasts with id 0 in offsets ([07aa43c](https://github.com/gunnartorfis/sonner-native-toasts/commit/07aa43cc71488e0b1336360d313833af9823c57d))
+* prevent a crash when swiping a toast in a disallowed direction ([c5563bb](https://github.com/gunnartorfis/sonner-native-toasts/commit/c5563bbd27b6fd9f79f0b5ee914960477a9dfd41))
+* resume auto-dismiss after a short left swipe ([0907b43](https://github.com/gunnartorfis/sonner-native-toasts/commit/0907b43e0afdb40efeae81cc03b86c23eee9834f))
+
 # [0.28.0](https://github.com/gunnartorfis/sonner-native-toasts/compare/v0.27.0...v0.28.0) (2026-12-08)
 
 
