@@ -1,6 +1,7 @@
 import { act } from 'react';
 import * as React from 'react';
 import { toast } from '../toast-fns';
+import { toastKey } from '../toast-key';
 import { toastStore } from '../toast-store';
 import { Toaster } from '../toaster';
 import { createToasterHarness, resetToastStore, titlesIn } from './test-utils';
@@ -39,8 +40,8 @@ describe('channel lifetime', () => {
     const snapshot = toastStore.getSnapshot();
     expect(titlesIn('sheet')).toEqual([]);
     expect(titlesIn()).toEqual(['root']);
-    expect(snapshot.toastTimers[sheetId]).toBeUndefined();
-    expect(snapshot.toastRefs[sheetId]).toBeUndefined();
+    expect(snapshot.toastTimers[toastKey(sheetId)]).toBeUndefined();
+    expect(snapshot.toastRefs[toastKey(sheetId)]).toBeUndefined();
   });
 
   it('does not fire onDismiss or onAutoClose on teardown', () => {
@@ -208,16 +209,11 @@ describe('channel lifetime', () => {
       act(() => {
         toast('live', { toasterId: 'sheet', duration: 4000 });
       });
-      const before =
-        toastStore.getSnapshot().toastTimers[
-          toastStore.getSnapshot().toasts[0]!.id
-        ];
+      const key = toastKey(toastStore.getSnapshot().toasts[0]!.id);
+      const before = toastStore.getSnapshot().toastTimers[key];
 
       const second = render(<Toaster id="sheet" />);
-      const after =
-        toastStore.getSnapshot().toastTimers[
-          toastStore.getSnapshot().toasts[0]!.id
-        ];
+      const after = toastStore.getSnapshot().toastTimers[key];
       expect(after).toBe(before);
       act(() => {
         second.unmount();

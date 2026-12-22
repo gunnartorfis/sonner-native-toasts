@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import { useDerivedValue, withTiming } from 'react-native-reanimated';
 import { STACKING_ANIMATION_DURATION } from './animations';
 import { easeOutQuartFn } from './easings';
@@ -24,18 +23,13 @@ export const useToastPosition = ({
   numberOfToasts: number;
   enableStacking: boolean;
   position: ToastPosition;
-  allToastHeights: Record<string | number, number>;
+  allToastHeights: Record<string, number>;
   gap: number;
   orderedToastIds: Array<string | number>;
   isExpanded: boolean;
   stackGap: number;
   toastHeightsVersion: number;
 }) => {
-  const orderedIdsKey = useMemo(
-    () => orderedToastIds.join(','),
-    [orderedToastIds]
-  );
-
   const yPosition = useDerivedValue(() => {
     'worklet';
 
@@ -63,7 +57,7 @@ export const useToastPosition = ({
     position,
     toastHeightsVersion,
     gap,
-    orderedIdsKey,
+    orderedToastIds,
     isExpanded,
     stackGap,
   ]));
