@@ -32,9 +32,10 @@ describe('toast identity', () => {
     expect(titlesIn()).toEqual(['new']);
   });
 
-  it('keeps numeric and string timers, refs and measurements independent', () => {
+  it('isolates numeric and string timers, refs and heights across channels', () => {
+    toastStore.registerChannel('sheet');
     toast('number', { id: 0, duration: 200 });
-    toast('string', { id: '0', duration: 500 });
+    toast('string', { id: '0', toasterId: 'sheet', duration: 500 });
     toastStore.setToastHeight(0, 60);
     toastStore.setToastHeight('0', 80);
     const snapshot = toastStore.getSnapshot();
@@ -42,10 +43,14 @@ describe('toast identity', () => {
     expect(Object.values(snapshot.toastHeights)).toEqual([60, 80]);
 
     jest.advanceTimersByTime(ENTERING_ANIMATION_DURATION + 200);
-    expect(titlesIn()).toEqual(['string']);
+    expect(titlesIn()).toEqual([]);
+    expect(titlesIn('sheet')).toEqual(['string']);
+    const remainingRefs = Object.values(toastStore.getSnapshot().toastRefs);
+    expect(remainingRefs).toHaveLength(1);
+    expect(remainingRefs[0]).toBe(Object.values(snapshot.toastRefs)[1]);
     expect(Object.values(toastStore.getSnapshot().toastHeights)).toEqual([80]);
     jest.advanceTimersByTime(300);
-    expect(titlesIn()).toEqual([]);
+    expect(titlesIn('sheet')).toEqual([]);
   });
 
   it('preserves the string toast component when its numeric sibling leaves', () => {
