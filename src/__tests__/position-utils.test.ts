@@ -1,4 +1,5 @@
 import { getOrderedToastIds, calculateToastPosition } from '../position-utils';
+import { toastKey } from '../toast-key';
 import type { ToastProps, ToastPosition } from '../types';
 
 describe('position-utils', () => {
@@ -22,9 +23,9 @@ describe('position-utils', () => {
     const baseParams = {
       numberOfToasts: 3,
       allToastHeights: {
-        'toast-1': 60,
-        'toast-2': 70,
-        'toast-3': 80,
+        [toastKey('toast-1')]: 60,
+        [toastKey('toast-2')]: 70,
+        [toastKey('toast-3')]: 80,
       },
       gap: 14,
       orderedToastIds: ['toast-1', 'toast-2', 'toast-3'],
@@ -213,7 +214,7 @@ describe('position-utils', () => {
             enableStacking,
             position: 'center',
             allToastHeights: Object.fromEntries(
-              ids.map((id, i) => [id, heights[i]!])
+              ids.map((id, i) => [toastKey(id), heights[i]!])
             ),
             gap: 10,
             orderedToastIds: ids,
