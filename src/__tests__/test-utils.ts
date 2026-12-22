@@ -22,7 +22,7 @@ export const resetToastStore = () => {
   toastStore['subscribers'] = new Set();
   toastStore['hideOverlayTimeouts'] = {};
   toastStore['mountedByChannel'] = {};
-  toastStore['clearChannelTimeouts'] = {};
+  toastStore['pendingClears'] = new Map();
   toastStore['warnedUnmountedChannels'] = new Set();
   toastStore['collapseCooldowns'] = new Set();
   toastStore['collapseCooldownTimeouts'] = {};

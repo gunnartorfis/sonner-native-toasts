@@ -79,10 +79,13 @@ class ToastStore {
   > = {};
   private mountedByChannel: Record<string, number> = {};
   private warnedUnmountedChannels = new Set<string>();
-  private clearChannelTimeouts: Record<
+  private pendingClears = new Map<
     string,
-    ReturnType<typeof setTimeout>
-  > = {};
+    {
+      timeout: ReturnType<typeof setTimeout>;
+      ids: Set<string | number>;
+    }
+  >();
   private collapseCooldowns = new Set<string>();
   private collapseCooldownTimeouts: Record<
     string,
@@ -153,10 +156,10 @@ class ToastStore {
   // mounts again, because React double-invokes effects in dev StrictMode
   // (mount, cleanup, mount) — a naive cleanup would wipe live toasts.
   registerChannel = (channel: string): (() => void) => {
-    const pendingClear = this.clearChannelTimeouts[channel];
+    const pendingClear = this.pendingClears.get(channel);
     if (pendingClear) {
-      clearTimeout(pendingClear);
-      delete this.clearChannelTimeouts[channel];
+      clearTimeout(pendingClear.timeout);
+      this.pendingClears.delete(channel);
     }
     const mounted = (this.mountedByChannel[channel] ?? 0) + 1;
     this.mountedByChannel[channel] = mounted;
@@ -203,13 +206,19 @@ class ToastStore {
       // sheet instance) don't grow the record for the app's lifetime.
       delete this.mountedByChannel[channel];
 
-      this.clearChannelTimeouts[channel] = setTimeout(() => {
-        delete this.clearChannelTimeouts[channel];
-        if ((this.mountedByChannel[channel] ?? 0) > 0) {
-          return;
+      // Capture the departing host's entries. A new toast can arrive before
+      // the StrictMode grace period ends, including one reusing an old ID.
+      const ids = new Set<string | number>();
+      if (channel !== DEFAULT_CHANNEL) {
+        for (const toast of this.state.toasts) {
+          if (channelOf(toast) === channel) ids.add(toast.id);
         }
-        this.clearChannel(channel);
+      }
+      const timeout = setTimeout(() => {
+        this.pendingClears.delete(channel);
+        this.clearChannel(channel, ids);
       }, 0);
+      this.pendingClears.set(channel, { timeout, ids });
     };
   };
 
@@ -249,7 +258,7 @@ class ToastStore {
   // Config is dropped for every channel — including the default one, whose
   // config used to outlive its Toaster. Toasts are dropped for named channels
   // only.
-  private clearChannel = (channel: string) => {
+  private clearChannel = (channel: string, ids: Set<string | number>) => {
     delete this.configByChannel[channel];
 
     if (channel === DEFAULT_CHANNEL) {
@@ -274,34 +283,30 @@ class ToastStore {
     const restExpanded = { ...this.state.isExpanded };
     delete restExpanded[channel];
     const restOverlay = { ...this.state.shouldShowOverlay };
-    delete restOverlay[channel];
-
-    const remainingToasts: ToastProps[] = [];
-    const clearedIds: Array<string | number> = [];
-    for (const currentToast of this.state.toasts) {
-      if (channelOf(currentToast) === channel) {
-        clearedIds.push(currentToast.id);
-      } else {
-        remainingToasts.push(currentToast);
-      }
+    this.dropToasts(ids);
+    if (!this.state.toasts.some((toast) => channelOf(toast) === channel)) {
+      delete restOverlay[channel];
     }
 
-    if (clearedIds.length === 0) {
-      this.state = {
-        ...this.state,
-        isExpanded: restExpanded,
-        shouldShowOverlay: restOverlay,
-      };
-      this.notify();
-      return;
-    }
+    this.state = {
+      ...this.state,
+      isExpanded: restExpanded,
+      shouldShowOverlay: restOverlay,
+    };
+    this.notify();
+  };
+
+  // Silent removal. The caller publishes the final snapshot after the
+  // teardown or same-ID replacement is complete.
+  private dropToasts = (ids: Set<string | number>) => {
+    if (!ids.size) return;
 
     const updatedIndex = this.cloneIndex();
     const updatedRefs = { ...this.state.toastRefs };
     const updatedHeights = { ...this.state.toastHeights };
     let heightsChanged = false;
 
-    for (const id of clearedIds) {
+    for (const id of ids) {
       this.clearTimer(id);
       updatedIndex.delete(id);
       delete updatedRefs[id];
@@ -313,18 +318,14 @@ class ToastStore {
 
     this.state = {
       ...this.state,
-      toasts: remainingToasts,
+      toasts: this.state.toasts.filter((toast) => !ids.has(toast.id)),
       toastsById: updatedIndex,
       toastRefs: updatedRefs,
       toastHeights: heightsChanged ? updatedHeights : this.state.toastHeights,
       toastHeightsVersion: heightsChanged
         ? this.state.toastHeightsVersion + 1
         : this.state.toastHeightsVersion,
-      isExpanded: restExpanded,
-      shouldShowOverlay: restOverlay,
     };
-
-    this.notify();
   };
 
   private notify = () => {
@@ -447,14 +448,17 @@ class ToastStore {
 
     // A formatter can synchronously dismiss or replace its own toast.
     if (!isCurrent()) return;
-    this.addToast({
-      id,
-      title,
-      variant,
-      toasterId: toast.toasterId,
-      duration: toast.duration,
-      styles: promiseOptions.styles?.[variant],
-    });
+    this.addToast(
+      {
+        id,
+        title,
+        variant,
+        toasterId: toast.toasterId,
+        duration: toast.duration,
+        styles: promiseOptions.styles?.[variant],
+      },
+      'settlement'
+    );
   };
 
   addToast = (
@@ -463,7 +467,8 @@ class ToastStore {
       'id' | 'numberOfToasts' | 'index' | 'orderedToastIds'
     > & {
       id?: string | number;
-    }
+    },
+    source: 'request' | 'settlement' = 'request'
   ): string | number => {
     const hasValidId =
       typeof options?.id === 'number' ||
@@ -477,6 +482,24 @@ class ToastStore {
       ? this.state.toastsCounter
       : this.state.toastsCounter + 1;
 
+    // A settlement completes its original entry. A fresh request reusing an
+    // ID gets new refs, measurements, callbacks and timer state.
+    if (source === 'request') {
+      for (const { ids } of this.pendingClears.values()) {
+        // Release the ID even if the old toast was dismissed in the meantime.
+        if (!ids.delete(id)) continue;
+        const previous = this.state.toastsById.get(id);
+        if (previous) {
+          this.dropToasts(new Set([id]));
+          options = {
+            ...options,
+            toasterId: options.toasterId ?? previous.toasterId,
+          };
+        }
+        break;
+      }
+    }
+
     const existingToast = this.state.toastsById.get(id);
 
     // An update that omits toasterId stays in the existing toast's channel
@@ -486,7 +509,10 @@ class ToastStore {
     const channel = channelOf({
       toasterId: options.toasterId ?? existingToast?.toasterId,
     });
-    const config = this.configFor(channel);
+    const config =
+      channel !== DEFAULT_CHANNEL && this.pendingClears.has(channel)
+        ? {}
+        : this.configFor(channel);
 
     const duration =
       options.duration ?? config.duration ?? toastDefaultValues.duration;
