@@ -42,6 +42,17 @@ export const getSwipeDirection = (
   return translation < 0 ? 'top' : 'bottom';
 };
 
+// Keep this above getSwipeOffset. The Worklets plugin captures the helper
+// when it creates getSwipeOffset, before later worklets are initialized.
+export function elasticResistance(distance: number) {
+  'worklet';
+  // Base resistance factor
+  const baseResistance = 0.4;
+  // Progressive dampening - the further you drag, the more resistance
+  const progressiveFactor = 1 / (1 + distance * 0.02);
+  return distance * baseResistance * progressiveFactor;
+}
+
 /**
  * Where the toast is while the finger moves: with the finger in a listed
  * direction, held back by elastic resistance in any other.
@@ -72,14 +83,3 @@ export const shouldDismissSwipe = (
     axis === 'x' ? windowWidth * 0.25 : VERTICAL_DISMISS_DISTANCE;
   return Math.abs(offset) > threshold;
 };
-
-// Apply progressive elastic resistance (Apple-style)
-// This function provides diminishing returns as the drag distance increases
-export function elasticResistance(distance: number) {
-  'worklet';
-  // Base resistance factor
-  const baseResistance = 0.4;
-  // Progressive dampening - the further you drag, the more resistance
-  const progressiveFactor = 1 / (1 + distance * 0.02);
-  return distance * baseResistance * progressiveFactor;
-}
