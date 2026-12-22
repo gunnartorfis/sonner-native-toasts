@@ -77,7 +77,6 @@ class ToastStore {
     string,
     ReturnType<typeof setTimeout>
   > = {};
-  private promiseResolvers = new Map<string | number, boolean>();
   private mountedByChannel: Record<string, number> = {};
   private warnedUnmountedChannels = new Set<string>();
   private clearChannelTimeouts: Record<
@@ -427,45 +426,35 @@ class ToastStore {
 
     const { id, promiseOptions } = toast;
 
-    // Check if already resolving
-    if (this.promiseResolvers.has(id)) {
-      return;
-    }
-
-    this.promiseResolvers.set(id, true);
-
+    // Every insert or update installs a new entry, even when the ID is reused.
+    // Await every request so a superseded rejection is still handled.
+    const isCurrent = () => this.state.toastsById.get(id) === toast;
+    let title: string;
+    let variant: 'success' | 'error';
     try {
       const data = await promiseOptions.promise;
-
-      if (!this.state.toastsById.has(id)) return;
-
-      this.addToast({
-        title: promiseOptions.success(data) ?? 'Success',
-        id,
-        toasterId: toast.toasterId,
-        variant: 'success',
-        promiseOptions: undefined,
-        duration: toast.duration,
-        styles: promiseOptions.styles?.success,
-      });
+      if (!isCurrent()) return;
+      title = promiseOptions.success(data) ?? 'Success';
+      variant = 'success';
     } catch (error) {
-      if (!this.state.toastsById.has(id)) return;
-
-      this.addToast({
-        title:
-          typeof promiseOptions.error === 'function'
-            ? promiseOptions.error(error)
-            : (promiseOptions.error ?? 'Error'),
-        id,
-        toasterId: toast.toasterId,
-        variant: 'error',
-        promiseOptions: undefined,
-        duration: toast.duration,
-        styles: promiseOptions.styles?.error,
-      });
-    } finally {
-      this.promiseResolvers.delete(id);
+      if (!isCurrent()) return;
+      title =
+        typeof promiseOptions.error === 'function'
+          ? promiseOptions.error(error)
+          : (promiseOptions.error ?? 'Error');
+      variant = 'error';
     }
+
+    // A formatter can synchronously dismiss or replace its own toast.
+    if (!isCurrent()) return;
+    this.addToast({
+      id,
+      title,
+      variant,
+      toasterId: toast.toasterId,
+      duration: toast.duration,
+      styles: promiseOptions.styles?.[variant],
+    });
   };
 
   addToast = (
@@ -530,17 +519,13 @@ class ToastStore {
           return {
             ...currentToast,
             ...newToast,
+            promiseOptions: newToast.promiseOptions,
             duration,
             id: options.id,
           };
         }
         return currentToast;
       });
-
-      // Restart the auto-dismiss timer on every non-promise update
-      if (!newToast.promiseOptions) {
-        this.startAutoClose(id, duration, channel);
-      }
 
       const updatedIndex = this.cloneIndex();
       const updatedEntry = updatedToasts.find((t) => t.id === options.id);
@@ -597,14 +582,14 @@ class ToastStore {
         toastsCounter: nextCounter,
         shouldShowOverlay: { ...this.state.shouldShowOverlay, [channel]: true },
       };
+    }
 
-      // Handle promise if present
-      if (newToast.promiseOptions) {
-        this.handlePromise(newToast);
-      } else {
-        // Start timer for regular toasts
-        this.startAutoClose(id, duration, channel);
-      }
+    if (newToast.promiseOptions) {
+      this.clearTimer(id);
+      // Updates inherit omitted fields such as toasterId from the stored entry.
+      void this.handlePromise(this.state.toastsById.get(id) ?? newToast);
+    } else {
+      this.startAutoClose(id, duration, channel);
     }
 
     const pendingHide = this.hideOverlayTimeouts[channel];
