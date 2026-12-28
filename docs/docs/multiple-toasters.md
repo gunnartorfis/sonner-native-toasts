@@ -28,8 +28,8 @@ toast('Saved', { toasterId: 'sheet' });      // → the "sheet" Toaster
 
 - A Toaster **with** an `id` renders only toasts sent to that `id`.
 - A Toaster **without** an `id` renders only toasts sent without a `toasterId`.
-- So every toast renders in exactly one Toaster, and adding a second Toaster
-  never duplicates your existing toasts.
+- Mount only one Toaster per channel at a time. Two unnamed Toasters both
+  render the same `toast()` calls. The last one mounted doesn't take over.
 
 Toast ids stay unique across channels, so the imperative API needs no channel
 argument:
@@ -52,6 +52,51 @@ toast.promise(upload(file), {
   toasterId: 'sheet',
 });
 ```
+
+## Shared toast calls in an Android Modal
+
+On Android, a React Native `Modal` opens in a separate window above the root
+Toaster. If shared helpers call `toast()` without a `toasterId`, use the
+modal's visibility state to mount **one unnamed Toaster** in the active
+window. Replace your existing root Toaster with the conditional one below.
+
+```tsx
+import { useState } from 'react';
+import { Button, Modal } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { Toaster, toast } from 'sonner-native';
+
+function notify() {
+  toast('Saved');
+}
+
+export function App() {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <GestureHandlerRootView style={{ flex: 1, justifyContent: 'center' }}>
+      <Button title="Show toast" onPress={notify} />
+      <Button title="Open modal" onPress={() => setOpen(true)} />
+      {!open && <Toaster position="top-center" />}
+
+      <Modal visible={open} onRequestClose={() => setOpen(false)}>
+        <GestureHandlerRootView style={{ flex: 1, justifyContent: 'center' }}>
+          <Button title="Show toast" onPress={notify} />
+          <Button title="Close modal" onPress={() => setOpen(false)} />
+          {open && <Toaster position="top-center" />}
+        </GestureHandlerRootView>
+      </Modal>
+    </GestureHandlerRootView>
+  );
+}
+```
+
+Tap **Show toast**, then open or close the modal before the toast expires.
+The toast follows the active window and keeps its original timer. Calls with
+an explicit `toasterId` still go to their named Toaster.
+
+If your app stacks modals, use the same state that tracks the topmost modal
+to decide where to mount the unnamed Toaster.
 
 ## Toasts inside a native sheet
 
