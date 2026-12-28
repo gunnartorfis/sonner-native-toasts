@@ -8,6 +8,10 @@ import { ToastIcon } from './toast-icon';
 import { isToastAction, type ToastProps, type ToastStyles } from './types';
 import type { DefaultStyles } from './use-default-styles';
 
+// A numeric zero is visible content, even though it is falsy.
+const hasContent = (slot: ToastProps['action']) =>
+  typeof slot === 'number' || Boolean(slot);
+
 // The visual innards of a standard (non-jsx) toast: icon, title/description,
 // action/cancel buttons, and close button. All `props ?? context` resolution
 // happens in the parent; this component only reads context for Toaster-level
@@ -80,6 +84,23 @@ export const ToastContent: React.FC<{
     },
   } = useToastContext();
 
+  // React Native requires text children of a View to be wrapped in Text.
+  const renderSlot = (node: React.ReactNode) => {
+    if (!hasContent(node)) {
+      return null;
+    }
+    return typeof node === 'string' || typeof node === 'number' ? (
+      <Text
+        allowFontScaling={allowFontScaling}
+        maxFontSizeMultiplier={maxFontSizeMultiplier}
+      >
+        {node}
+      </Text>
+    ) : (
+      node
+    );
+  };
+
   const onCancelPress = React.useCallback(() => {
     if (isToastAction(cancel)) {
       cancel.onClick();
@@ -98,14 +119,14 @@ export const ToastContent: React.FC<{
     >
       {promiseOptions || variant === 'loading' ? (
         'loading' in icons ? (
-          icons.loading
+          renderSlot(icons.loading)
         ) : (
           <ActivityIndicator />
         )
-      ) : icon ? (
-        <View>{icon}</View>
+      ) : hasContent(icon) ? (
+        <View>{renderSlot(icon)}</View>
       ) : variant in icons ? (
-        icons[variant]
+        renderSlot(icons[variant])
       ) : (
         <ToastIcon variant={variant} invert={invert} richColors={richColors} />
       )}
@@ -138,7 +159,7 @@ export const ToastContent: React.FC<{
         ) : null}
         <View
           style={[
-            unstyled || (!action && !cancel)
+            unstyled || (!hasContent(action) && !hasContent(cancel))
               ? undefined
               : defaultStyles.buttons,
             buttonsStyleCtx,
@@ -163,7 +184,7 @@ export const ToastContent: React.FC<{
               ]}
             />
           ) : (
-            action || undefined
+            renderSlot(action)
           )}
           {isToastAction(cancel) ? (
             <ToastButton
@@ -183,7 +204,7 @@ export const ToastContent: React.FC<{
               ]}
             />
           ) : (
-            cancel || undefined
+            renderSlot(cancel)
           )}
         </View>
       </View>
