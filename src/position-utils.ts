@@ -1,4 +1,5 @@
 import { ESTIMATED_TOAST_HEIGHT } from './constants';
+import { toastKey } from './toast-key';
 import type { ToastPosition, ToastProps } from './types';
 
 // toasts are already in rendering order (reversed by orderToastsFromPosition for top-center)
@@ -21,7 +22,7 @@ export const calculateToastPosition = ({
   numberOfToasts: number;
   enableStacking: boolean;
   position: ToastPosition;
-  allToastHeights: Record<string | number, number>;
+  allToastHeights: Record<string, number>;
   gap: number;
   orderedToastIds: Array<string | number>;
   isExpanded: boolean;
@@ -30,30 +31,33 @@ export const calculateToastPosition = ({
   'worklet';
   const effectiveEnableStacking = enableStacking && !isExpanded;
 
+  const heightOf = (id: string | number) => {
+    'worklet';
+    return allToastHeights[toastKey(id)] || ESTIMATED_TOAST_HEIGHT;
+  };
+
   // Center anchors at top:50% of the screen (top edge of toast = center line),
   // while the offsets below are measured between bottom edges. Shift by
   // frontHeight/2 - currentHeight so the front toast is visually centered on
   // the line and the others keep their distance from it whatever their height.
   const centerShift =
     position === 'center'
-      ? (allToastHeights[orderedToastIds[numberOfToasts - 1]!] ||
-          ESTIMATED_TOAST_HEIGHT) /
-          2 -
-        (allToastHeights[orderedToastIds[index]!] || ESTIMATED_TOAST_HEIGHT)
+      ? heightOf(orderedToastIds[numberOfToasts - 1]!) / 2 -
+        heightOf(orderedToastIds[index]!)
       : 0;
 
   if (effectiveEnableStacking) {
     const currentId = orderedToastIds[index];
-    const currentHeight = allToastHeights[currentId!] || ESTIMATED_TOAST_HEIGHT;
+    const currentHeight = heightOf(currentId!);
 
     if (position === 'top-center') {
       const frontId = orderedToastIds[0];
-      const frontHeight = allToastHeights[frontId!] || ESTIMATED_TOAST_HEIGHT;
+      const frontHeight = heightOf(frontId!);
       return frontHeight + index * stackGap - currentHeight;
     }
     // bottom-center and center
     const frontId = orderedToastIds[numberOfToasts - 1];
-    const frontHeight = allToastHeights[frontId!] || ESTIMATED_TOAST_HEIGHT;
+    const frontHeight = heightOf(frontId!);
     const distFromFront = numberOfToasts - 1 - index;
     return (
       centerShift - (frontHeight + distFromFront * stackGap - currentHeight)
@@ -69,7 +73,7 @@ export const calculateToastPosition = ({
       if (toastId === undefined) {
         continue;
       }
-      const height = allToastHeights[toastId] || ESTIMATED_TOAST_HEIGHT;
+      const height = heightOf(toastId);
       totalOffset += height + effectiveGap;
     }
     return totalOffset;
@@ -82,7 +86,7 @@ export const calculateToastPosition = ({
     if (toastId === undefined) {
       continue;
     }
-    const height = allToastHeights[toastId] || ESTIMATED_TOAST_HEIGHT;
+    const height = heightOf(toastId);
     totalOffset += height + effectiveGap;
   }
   return centerShift - totalOffset;

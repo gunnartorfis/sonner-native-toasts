@@ -6,6 +6,7 @@ import { DynamicToastContext, ToastContext } from './context';
 import { getOrderedToastIds } from './position-utils';
 import { Positioner } from './positioner';
 import { Toast } from './toast';
+import { toastKey } from './toast-key';
 import {
   type DynamicToastContextType,
   type StableToastContextType,
@@ -107,6 +108,7 @@ export const Toaster: React.FC<ToasterProps> = ({
     ...toasterProps,
     channel,
     toasts,
+    toastRefs: storeState.toastRefs,
     toastHeights,
     isExpanded,
     toastHeightsVersion,
@@ -139,13 +141,15 @@ const ToasterUI: React.FC<
   ToasterProps & {
     channel: string;
     toasts: ToastProps[];
-    toastHeights: Record<string | number, number>;
+    toastRefs: ReturnType<typeof toastStore.getSnapshot>['toastRefs'];
+    toastHeights: Record<string, number>;
     isExpanded: boolean;
     toastHeightsVersion: number;
   }
 > = ({
   channel,
   toasts,
+  toastRefs,
   toastHeights,
   isExpanded,
   toastHeightsVersion,
@@ -366,9 +370,10 @@ const ToasterUI: React.FC<
                   // Toast is React.memo'd on shallow prop identity — pass only
                   // the props it consumes, explicitly, so nothing object-valued
                   // slips in through a rest-spread and silently defeats memo.
+                  const key = toastKey(toastToRender.id);
                   const ToastToRender = (
                     <Toast
-                      key={toastToRender.id}
+                      key={key}
                       unstyled={unstyled}
                       backgroundComponent={backgroundComponent}
                       {...toastToRender}
@@ -377,7 +382,7 @@ const ToasterUI: React.FC<
                       onDismiss={onDismiss}
                       onAutoClose={onAutoClose}
                       index={index}
-                      ref={toastStore.getToastRef(toastToRender.id)}
+                      ref={toastRefs[key]}
                       numberOfToasts={toastsForPosition.length}
                       orderedToastIds={orderedToastIds}
                     />
@@ -385,10 +390,7 @@ const ToasterUI: React.FC<
 
                   if (ToastWrapper) {
                     return (
-                      <ToastWrapper
-                        key={toastToRender.id}
-                        toastId={toastToRender.id}
-                      >
+                      <ToastWrapper key={key} toastId={toastToRender.id}>
                         {ToastToRender}
                       </ToastWrapper>
                     );

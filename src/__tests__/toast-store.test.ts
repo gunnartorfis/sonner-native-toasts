@@ -1,4 +1,5 @@
 import { ENTERING_ANIMATION_DURATION } from '../animations';
+import { toastKey } from '../toast-key';
 import { toastStore } from '../toast-store';
 import type { ToastRef } from '../types';
 import type React from 'react';
@@ -166,8 +167,8 @@ describe('ToastStore', () => {
       });
 
       const state = toastStore.getSnapshot();
-      expect(state.toastTimers[id]).toBeDefined();
-      expect(state.toastTimers[id]?.remainingTime).toBe(2000);
+      expect(state.toastTimers[toastKey(id)]).toBeDefined();
+      expect(state.toastTimers[toastKey(id)]?.remainingTime).toBe(2000);
     });
 
     it('should not start timer for infinite duration', () => {
@@ -178,7 +179,7 @@ describe('ToastStore', () => {
       });
 
       const state = toastStore.getSnapshot();
-      expect(state.toastTimers[id]).toBeUndefined();
+      expect(state.toastTimers[toastKey(id)]).toBeUndefined();
     });
 
     it('should show overlay when toast is added', () => {
@@ -229,7 +230,7 @@ describe('ToastStore', () => {
       toastStore.dismissToast('toast-1');
 
       const newState = toastStore.getSnapshot();
-      expect(newState.toastTimers['toast-1']).toBeUndefined();
+      expect(newState.toastTimers[toastKey('toast-1')]).toBeUndefined();
     });
 
     it('should clean up toast heights when dismissing toast', () => {
@@ -239,7 +240,7 @@ describe('ToastStore', () => {
       toastStore.dismissToast('toast-1');
 
       const state = toastStore.getSnapshot();
-      expect(state.toastHeights['toast-1']).toBeUndefined();
+      expect(state.toastHeights[toastKey('toast-1')]).toBeUndefined();
     });
 
     it('should auto-collapse when only one toast remains', () => {
@@ -277,7 +278,7 @@ describe('ToastStore', () => {
       toastStore.pauseTimer(id);
 
       const state = toastStore.getSnapshot();
-      expect(state.toastTimers[id]?.isPaused).toBe(true);
+      expect(state.toastTimers[toastKey(id)]?.isPaused).toBe(true);
     });
 
     it('should resume timer', () => {
@@ -291,7 +292,7 @@ describe('ToastStore', () => {
       toastStore.resumeTimer(id);
 
       const state = toastStore.getSnapshot();
-      expect(state.toastTimers[id]?.isPaused).toBe(false);
+      expect(state.toastTimers[toastKey(id)]?.isPaused).toBe(false);
     });
 
     it('should pause all timers', () => {
@@ -309,8 +310,8 @@ describe('ToastStore', () => {
       toastStore.pauseAllTimers();
 
       const state = toastStore.getSnapshot();
-      expect(state.toastTimers[id1]?.isPaused).toBe(true);
-      expect(state.toastTimers[id2]?.isPaused).toBe(true);
+      expect(state.toastTimers[toastKey(id1)]?.isPaused).toBe(true);
+      expect(state.toastTimers[toastKey(id2)]?.isPaused).toBe(true);
     });
 
     it('should resume all timers', () => {
@@ -331,8 +332,8 @@ describe('ToastStore', () => {
 
       // Verify they are paused first
       let state = toastStore.getSnapshot();
-      expect(state.toastTimers[id1]?.isPaused).toBe(true);
-      expect(state.toastTimers[id2]?.isPaused).toBe(true);
+      expect(state.toastTimers[toastKey(id1)]?.isPaused).toBe(true);
+      expect(state.toastTimers[toastKey(id2)]?.isPaused).toBe(true);
 
       // Resume should create new timers and set isPaused to false
       // The actual timer execution is tested separately
@@ -340,8 +341,8 @@ describe('ToastStore', () => {
 
       // Check that the timers exist and were restarted
       state = toastStore.getSnapshot();
-      expect(state.toastTimers[id1]).toBeDefined();
-      expect(state.toastTimers[id2]).toBeDefined();
+      expect(state.toastTimers[toastKey(id1)]).toBeDefined();
+      expect(state.toastTimers[toastKey(id2)]).toBeDefined();
       // Note: With fake timers, the new setTimeout is created but isPaused state
       // depends on the implementation details. Let's just verify timers exist.
     });
@@ -365,7 +366,7 @@ describe('ToastStore', () => {
 
       const state = toastStore.getSnapshot();
       expect(state.toastsById.has(id)).toBe(true);
-      expect(state.toastTimers[id]).toBeUndefined();
+      expect(state.toastTimers[toastKey(id)]).toBeUndefined();
     });
 
     it('still auto-dismisses when updated from Infinity to a finite duration', () => {
@@ -404,7 +405,7 @@ describe('ToastStore', () => {
 
       // The remaining time should be at least 1000ms
       const state = toastStore.getSnapshot();
-      expect(state.toastTimers[id]).toBeDefined();
+      expect(state.toastTimers[toastKey(id)]).toBeDefined();
     });
   });
 
@@ -413,19 +414,19 @@ describe('ToastStore', () => {
       toastStore.setToastHeight('test-id', 75);
 
       const state = toastStore.getSnapshot();
-      expect(state.toastHeights['test-id']).toBe(75);
+      expect(state.toastHeights[toastKey('test-id')]).toBe(75);
     });
 
     it('should get toast height from state', () => {
       toastStore.setToastHeight('test-id', 80);
 
       const state = toastStore.getSnapshot();
-      expect(state.toastHeights['test-id']).toBe(80);
+      expect(state.toastHeights[toastKey('test-id')]).toBe(80);
     });
 
     it('should return undefined for unknown toast height', () => {
       const state = toastStore.getSnapshot();
-      expect(state.toastHeights['unknown-id']).toBeUndefined();
+      expect(state.toastHeights[toastKey('unknown-id')]).toBeUndefined();
     });
 
     it('should track heights for multiple toasts', () => {
@@ -444,8 +445,8 @@ describe('ToastStore', () => {
       toastStore.setToastHeight('toast-2', 70);
 
       const state = toastStore.getSnapshot();
-      expect(state.toastHeights['toast-1']).toBe(60);
-      expect(state.toastHeights['toast-2']).toBe(70);
+      expect(state.toastHeights[toastKey('toast-1')]).toBe(60);
+      expect(state.toastHeights[toastKey('toast-2')]).toBe(70);
     });
   });
 
@@ -531,7 +532,7 @@ describe('ToastStore', () => {
       });
 
       // Manually set the ref (normally done by React)
-      toastStore['state'].toastRefs[id] = mockRef;
+      toastStore['state'].toastRefs[toastKey(id)] = mockRef;
 
       toastStore.wiggleToast(id);
 
@@ -561,14 +562,14 @@ describe('ToastStore', () => {
         duration: 2000,
         variant: 'info' as const,
       });
-      const initialTimer = toastStore.getSnapshot().toastTimers[id];
+      const initialTimer = toastStore.getSnapshot().toastTimers[toastKey(id)];
 
       // Wait a bit to change the timer state
       jest.advanceTimersByTime(500);
 
       toastStore.wiggleToast(id);
 
-      const newTimer = toastStore.getSnapshot().toastTimers[id];
+      const newTimer = toastStore.getSnapshot().toastTimers[toastKey(id)];
       expect(newTimer).toBeDefined();
       expect(newTimer?.startTime).toBeGreaterThan(initialTimer?.startTime ?? 0);
     });
@@ -583,7 +584,7 @@ describe('ToastStore', () => {
       toastStore.wiggleToast(1); // Use the generated ID
 
       const state = toastStore.getSnapshot();
-      expect(state.toastTimers[1]).toBeUndefined();
+      expect(state.toastTimers[toastKey(1)]).toBeUndefined();
     });
 
     it('should not restart timer on wiggle for promise toasts', () => {
@@ -601,7 +602,7 @@ describe('ToastStore', () => {
       toastStore.wiggleToast(1); // Use the generated ID
 
       const state = toastStore.getSnapshot();
-      expect(state.toastTimers[1]).toBeUndefined();
+      expect(state.toastTimers[toastKey(1)]).toBeUndefined();
     });
   });
 
@@ -675,11 +676,11 @@ describe('ToastStore', () => {
     it('single dismiss frees the ref', () => {
       const id = toastStore.addToast({ title: 'a', variant: 'info' as const });
 
-      expect(toastStore.getSnapshot().toastRefs[id]).toBeDefined();
+      expect(toastStore.getSnapshot().toastRefs[toastKey(id)]).toBeDefined();
 
       toastStore.dismissToast(id);
 
-      expect(toastStore.getSnapshot().toastRefs[id]).toBeUndefined();
+      expect(toastStore.getSnapshot().toastRefs[toastKey(id)]).toBeUndefined();
     });
 
     it('dismiss-all clears every ref', () => {
@@ -705,8 +706,9 @@ describe('ToastStore', () => {
         variant: 'info' as const,
       });
 
-      expect(toastStore.getSnapshot().toastRefs['first']).toBeUndefined();
-      expect(toastStore.getSnapshot().toastRefs['second']).toBeDefined();
+      const { toastRefs } = toastStore.getSnapshot();
+      expect(toastRefs[toastKey('first')]).toBeUndefined();
+      expect(toastRefs[toastKey('second')]).toBeDefined();
     });
   });
 });

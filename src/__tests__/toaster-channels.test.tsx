@@ -1,5 +1,6 @@
 import { act } from 'react';
 import { toast } from '../toast-fns';
+import { toastKey } from '../toast-key';
 import { toastStore } from '../toast-store';
 import { Toaster } from '../toaster';
 import { createToasterHarness, resetToastStore, titlesIn } from './test-utils';
@@ -277,8 +278,8 @@ describe('Toaster channels', () => {
       });
 
       const timers = toastStore.getSnapshot().toastTimers;
-      expect(timers[sheetId]?.isPaused).toBe(true);
-      expect(timers[rootId]?.isPaused).toBe(false);
+      expect(timers[toastKey(sheetId)]?.isPaused).toBe(true);
+      expect(timers[toastKey(rootId)]?.isPaused).toBe(false);
     });
   });
 

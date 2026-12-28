@@ -2,6 +2,7 @@ import * as React from 'react';
 import { ENTERING_ANIMATION_DURATION } from './animations';
 import { toastDefaultValues } from './constants';
 import { areToastsEqual } from './toast-comparator';
+import { toastKey, type ToastKey } from './toast-key';
 import type { ToastProps, ToastRef } from './types';
 
 type ToastTimer = {
@@ -15,11 +16,11 @@ type ToastStoreState = {
   toasts: ToastProps[];
   toastsById: Map<string | number, ToastProps>;
   toastsCounter: number;
-  toastRefs: Record<string | number, React.RefObject<ToastRef | null>>;
+  toastRefs: Record<ToastKey, React.RefObject<ToastRef | null>>;
   // Keyed by channel (a Toaster's `id`; DEFAULT_CHANNEL for unnamed ones).
   shouldShowOverlay: Record<string, boolean>;
-  toastTimers: Record<string | number, ToastTimer>;
-  toastHeights: Record<string | number, number>;
+  toastTimers: Record<ToastKey, ToastTimer>;
+  toastHeights: Record<ToastKey, number>;
   toastHeightsVersion: number;
   isExpanded: Record<string, boolean>;
 };
@@ -171,7 +172,10 @@ class ToastStore {
     if (mounted === 1 && channel !== DEFAULT_CHANNEL) {
       for (const toast of this.state.toastsById.values()) {
         if (channelOf(toast) !== channel) continue;
-        if (toast.promiseOptions || toast.id in this.state.toastTimers) {
+        if (
+          toast.promiseOptions ||
+          toastKey(toast.id) in this.state.toastTimers
+        ) {
           continue;
         }
         this.startAutoClose(
@@ -305,9 +309,10 @@ class ToastStore {
     for (const id of clearedIds) {
       this.clearTimer(id);
       updatedIndex.delete(id);
-      delete updatedRefs[id];
-      if (id in updatedHeights) {
-        delete updatedHeights[id];
+      const key = toastKey(id);
+      delete updatedRefs[key];
+      if (key in updatedHeights) {
+        delete updatedHeights[key];
         heightsChanged = true;
       }
     }
@@ -352,12 +357,13 @@ class ToastStore {
       return;
     }
 
+    const key = toastKey(id);
     const timeout = setTimeout(() => {
       onComplete();
-      delete this.state.toastTimers[id];
+      delete this.state.toastTimers[key];
     }, ENTERING_ANIMATION_DURATION + duration);
 
-    this.state.toastTimers[id] = {
+    this.state.toastTimers[key] = {
       timeout,
       startTime: Date.now(),
       remainingTime: duration,
@@ -366,15 +372,16 @@ class ToastStore {
   };
 
   private clearTimer = (id: string | number) => {
-    const timer = this.state.toastTimers[id];
+    const key = toastKey(id);
+    const timer = this.state.toastTimers[key];
     if (timer) {
       clearTimeout(timer.timeout);
-      delete this.state.toastTimers[id];
+      delete this.state.toastTimers[key];
     }
   };
 
   pauseTimer = (id: string | number) => {
-    const timer = this.state.toastTimers[id];
+    const timer = this.state.toastTimers[toastKey(id)];
     if (timer && !timer.isPaused) {
       clearTimeout(timer.timeout);
       timer.remainingTime =
@@ -384,7 +391,8 @@ class ToastStore {
   };
 
   resumeTimer = (id: string | number) => {
-    const timer = this.state.toastTimers[id];
+    const key = toastKey(id);
+    const timer = this.state.toastTimers[key];
     if (!timer || !timer.isPaused) return;
 
     const toast = this.state.toastsById.get(id);
@@ -396,7 +404,7 @@ class ToastStore {
     timer.timeout = setTimeout(
       () => {
         this.dismissToast(id, 'onAutoClose');
-        delete this.state.toastTimers[id];
+        delete this.state.toastTimers[key];
       },
       Math.max(timer.remainingTime, 1000)
     );
@@ -476,17 +484,13 @@ class ToastStore {
       id?: string | number;
     }
   ): string | number => {
-    const hasValidId =
-      typeof options?.id === 'number' ||
-      (typeof options?.id === 'string' && options.id.length > 0);
-
-    const id: string | number =
-      hasValidId && options.id !== undefined
-        ? options.id
-        : this.state.toastsCounter;
-    const nextCounter = hasValidId
-      ? this.state.toastsCounter
-      : this.state.toastsCounter + 1;
+    let nextCounter = this.state.toastsCounter;
+    let id = options.id;
+    if (typeof id !== 'number' && (typeof id !== 'string' || !id)) {
+      // Explicit numeric IDs share the same namespace as generated IDs.
+      while (this.state.toastsById.has(nextCounter)) nextCounter++;
+      id = nextCounter++;
+    }
 
     const existingToast = this.state.toastsById.get(id);
 
@@ -513,25 +517,22 @@ class ToastStore {
       orderedToastIds: [],
     };
 
-    const shouldUpdate = existingToast && options?.id !== undefined;
-
-    if (shouldUpdate) {
+    if (existingToast) {
       const shouldWiggle =
         config.autoWiggleOnUpdate === 'always' ||
         (config.autoWiggleOnUpdate === 'toast-change' &&
           !areToastsEqual(newToast, existingToast));
 
-      if (shouldWiggle && options.id !== undefined) {
-        this.wiggleToast(options.id);
+      if (shouldWiggle) {
+        this.wiggleToast(id);
       }
 
       const updatedToasts = this.state.toasts.map((currentToast) => {
-        if (currentToast.id === options.id) {
+        if (currentToast.id === id) {
           return {
             ...currentToast,
             ...newToast,
             duration,
-            id: options.id,
           };
         }
         return currentToast;
@@ -543,8 +544,8 @@ class ToastStore {
       }
 
       const updatedIndex = this.cloneIndex();
-      const updatedEntry = updatedToasts.find((t) => t.id === options.id);
-      if (updatedEntry) updatedIndex.set(options.id!, updatedEntry);
+      const updatedEntry = updatedToasts.find((t) => t.id === id);
+      if (updatedEntry) updatedIndex.set(id, updatedEntry);
 
       this.state = {
         ...this.state,
@@ -556,9 +557,7 @@ class ToastStore {
       const newToasts: ToastProps[] = [...this.state.toasts, newToast];
 
       const newToastRefs = { ...this.state.toastRefs };
-      if (!(newToast.id in newToastRefs)) {
-        newToastRefs[newToast.id] = React.createRef<ToastRef>();
-      }
+      newToastRefs[toastKey(id)] = React.createRef<ToastRef>();
 
       const visibleToasts =
         config.visibleToasts ?? toastDefaultValues.visibleToasts;
@@ -577,9 +576,10 @@ class ToastStore {
           newToasts.splice(newToasts.indexOf(removedToast), 1);
           this.clearTimer(removedToast.id);
           newIndex.delete(removedToast.id);
-          delete newToastRefs[removedToast.id];
-          if (removedToast.id in updatedHeights) {
-            delete updatedHeights[removedToast.id];
+          const removedKey = toastKey(removedToast.id);
+          delete newToastRefs[removedKey];
+          if (removedKey in updatedHeights) {
+            delete updatedHeights[removedKey];
             heightsChanged = true;
           }
         }
@@ -639,7 +639,6 @@ class ToastStore {
         ...this.state,
         toasts: [],
         toastsById: new Map(),
-        toastsCounter: 1,
         toastRefs: {},
         toastTimers: {},
         toastHeights: {},
@@ -665,15 +664,16 @@ class ToastStore {
     // Only touch heights (and bump the version) when this toast actually had
     // a height entry — an unconditional bump would re-render every toast at
     // every position through DynamicToastContext.
-    const heightsChanged = id in this.state.toastHeights;
+    const key = toastKey(id);
+    const heightsChanged = key in this.state.toastHeights;
     let updatedHeights = this.state.toastHeights;
     if (heightsChanged) {
       updatedHeights = { ...updatedHeights };
-      delete updatedHeights[id];
+      delete updatedHeights[key];
     }
 
     const updatedRefs = { ...this.state.toastRefs };
-    delete updatedRefs[id];
+    delete updatedRefs[key];
 
     const channel = toastForCallback
       ? channelOf(toastForCallback)
@@ -747,7 +747,7 @@ class ToastStore {
     }
 
     // Trigger the wiggle animation via the ref
-    const toastRef = this.state.toastRefs[id];
+    const toastRef = this.state.toastRefs[toastKey(id)];
     if (toastRef && toastRef.current) {
       toastRef.current.wiggle();
     }
@@ -764,19 +764,14 @@ class ToastStore {
     }
   };
 
-  getToastRef = (
-    id: string | number
-  ): React.RefObject<ToastRef | null> | undefined => {
-    return this.state.toastRefs[id];
-  };
-
   setToastHeight = (id: string | number, height: number) => {
-    if (this.state.toastHeights[id] === height) return;
+    const key = toastKey(id);
+    if (this.state.toastHeights[key] === height) return;
     this.state = {
       ...this.state,
       toastHeights: {
         ...this.state.toastHeights,
-        [id]: height,
+        [key]: height,
       },
       toastHeightsVersion: this.state.toastHeightsVersion + 1,
     };
