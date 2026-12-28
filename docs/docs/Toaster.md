@@ -122,25 +122,20 @@ You can provide default styles for specific toast variants within `toastOptions`
 />
 ```
 
-### Usage with react-native-z-view
+### Custom overlays {#usage-with-react-native-z-view}
 
-Use the `ToasterOverlayWrapper` prop to wrap the Toaster component with a custom component. This is useful when using `react-native-z-view` to render the toasts.
+`ToasterOverlayWrapper` wraps a Toaster's active toast stack. It takes
+precedence over the default iOS `FullWindowOverlay`. Android renders inline
+by default. To display toasts above an Android sheet, mount the Toaster
+inside the sheet and choose an overlay in your app.
 
-sonner-native uses `FullWindowOverlay` from react-native-screens by default on iOS and `View` on Android.
-
-```tsx
-import { ZView } from 'react-native-z-view';
-
-<Toaster
-  ToasterOverlayWrapper={ZView}
-  toastOptions={{
-    style: { backgroundColor: 'red' },
-  }}
-/>;
-```
+See [Android native sheets](/multiple-toasters#android-native-sheets) for
+examples using `TrueSheetOverlay` and `react-native-z-view`.
 
 :::warning
-Pass a **stable** component reference. An inline arrow (`ToasterOverlayWrapper={({ children }) => <>{children}</>}`) is a new component type on every render, which unmounts and remounts the whole toast tree — restarting enter animations and re-measuring heights. Define the wrapper at module level, or use `fullWindowOverlay={false}` if all you want is to opt out of the overlay.
+Pass a **stable** component reference. Define the wrapper at module level.
+An inline arrow creates a new component type on every render, remounting
+the toast tree and restarting enter animations.
 :::
 
 ### Disabling the iOS full-window overlay
@@ -251,7 +246,7 @@ toast.success('Saved!', {
 | `swipeDirections`                | Directions to dismiss in, any of `top`, `right`, `bottom`, `left`, as in Sonner web. Takes precedence over `swipeToDismissDirection`. |          `-` |
 | id                               |         Channel name. A named Toaster renders only toasts sent to it via `toasterId`.               |          `-` |
 | fullWindowOverlay                |       iOS only. Set `false` to render inline instead of inside `FullWindowOverlay`.                 |       `true` |
-| ToasterOverlayWrapper            |                                Custom component to wrap the Toaster.                               |        `div` |
+| ToasterOverlayWrapper            |             [Custom overlay](#usage-with-react-native-z-view) for the toast stack.                |          `-` |
 | ToastWrapper                     |                                 Custom component to wrap the Toast.                                |        `div` |
 | autoWiggleOnUpdate               |             Adds a wiggle animation on toast update. `never`, `toast-change`, `always`             |      `never` |
 | animation                        |                  Custom Reanimated entering/exiting animations applied to all toasts.              |          `-` |

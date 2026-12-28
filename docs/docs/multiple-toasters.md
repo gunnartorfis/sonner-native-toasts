@@ -6,8 +6,8 @@ sidebar_position: 4
 
 Most apps need exactly one `<Toaster />` at the root. Render more than one when a
 part of your UI needs its **own** toast surface — the common case being a toast
-inside a natively presented view such as a sheet or modal, which the root Toaster
-cannot draw over on iOS.
+inside a natively presented view such as a sheet or modal. See the examples for
+[iOS](#toasts-inside-a-native-sheet) and [Android](#android-native-sheets).
 
 Give each extra Toaster an `id`, then address toasts to it with `toasterId`:
 
@@ -92,6 +92,135 @@ behavior, not something the library can override. Two ways around it:
   TrueSheet, or a non-interactive `presentationStyle` on `Modal`), which
   returns vertical pans to the toast.
 :::
+
+## Android native sheets
+
+An Android dialog has its own window. A root toast can appear behind its
+dimmed backdrop. A `top-center` toast inside the sheet normally starts at the
+top of the **sheet**.
+
+If you control a full-screen React Native `Modal`, put a named Toaster inside
+the modal as a sibling of the sheet panel. The Toaster then has the full
+screen to work with. Keep both inside the modal's `GestureHandlerRootView`.
+This needs no extra package.
+
+To show a toast at the top of the **screen** above an Expo UI `BottomSheet`,
+mount a named Toaster inside the sheet's `RNHostView`. Keep the root Toaster
+in place. The `toasterId` sends the toast to the sheet, and the overlay
+positions it in the sheet's window.
+
+Use this example in `SaveSheet.android.tsx` and put **one** of the overlays
+below in `SheetOverlay.tsx` alongside it. Install the chosen package in your
+app and rebuild your Android development client. Neither package ships in
+Expo Go. We tested on Android 16 with Expo SDK 58 and React Native 0.88.1.
+
+```tsx
+import { BottomSheet, RNHostView } from '@expo/ui';
+import { Button } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { Toaster, toast } from 'sonner-native';
+import { SheetOverlay } from './SheetOverlay';
+
+type Props = { open: boolean; onDismiss: () => void };
+
+export function SaveSheet({ open, onDismiss }: Props) {
+  return (
+    <BottomSheet isPresented={open} onDismiss={onDismiss}>
+      <RNHostView matchContents={{ vertical: true }}>
+        <GestureHandlerRootView style={{ paddingVertical: 16 }}>
+          <Button
+            title="Save"
+            onPress={() => toast('Saved', { toasterId: 'sheet' })}
+          />
+          <Toaster
+            id="sheet"
+            position="top-center"
+            closeButton
+            ToasterOverlayWrapper={SheetOverlay}
+          />
+        </GestureHandlerRootView>
+      </RNHostView>
+    </BottomSheet>
+  );
+}
+```
+
+### Keep taps outside the toast available
+
+[TrueSheetOverlay](https://sheet.lodev09.com/guides/overlays) works with
+Expo UI's sheet. In our Android test, taps outside the toast reached the
+sheet and backdrop. The close button worked, but swiping did not dismiss
+the toast.
+
+```sh
+pnpm add @lodev09/react-native-true-sheet@4.2.3
+```
+
+```tsx
+export { TrueSheetOverlay as SheetOverlay } from '@lodev09/react-native-true-sheet';
+```
+
+### Enable swiping for a top toast
+
+For swipe dismissal, put a `GestureHandlerRootView` **inside** the overlay.
+Both versions below supported swiping, the close button and taps on sheet
+controls below the overlay.
+
+:::caution[Size the touch area for your content]
+Empty space **inside** the 150 dp strip still intercepted taps, even with
+`pointerEvents="box-none"`. A full-screen gesture root can block the entire
+sheet. The example height fits one short top toast. Check your insets,
+larger text and expanded stacks before choosing a height.
+:::
+
+With the same TrueSheet package, replace the re-export in
+`SheetOverlay.tsx` with this wrapper.
+
+```tsx
+import type { PropsWithChildren } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { TrueSheetOverlay } from '@lodev09/react-native-true-sheet';
+
+export function SheetOverlay({ children }: PropsWithChildren) {
+  return (
+    <TrueSheetOverlay>
+      <GestureHandlerRootView style={{ height: 150 }} pointerEvents="box-none">
+        {children}
+      </GestureHandlerRootView>
+    </TrueSheetOverlay>
+  );
+}
+```
+
+If you prefer [react-native-z-view](https://github.com/intergalacticspacehighway/react-native-z-view),
+install it instead and use this version of `SheetOverlay.tsx`. Give
+the gesture root an explicit width and height. Passing `ZView` directly to
+`ToasterOverlayWrapper` clipped the toast and blocked taps in our test.
+
+```sh
+pnpm add react-native-z-view@0.2.4
+```
+
+```tsx
+import type { PropsWithChildren } from 'react';
+import { useWindowDimensions } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { ZView } from 'react-native-z-view';
+
+export function SheetOverlay({ children }: PropsWithChildren) {
+  const { width } = useWindowDimensions();
+  return (
+    <ZView>
+      <GestureHandlerRootView
+        style={{ width, height: 150 }}
+        pointerEvents="box-none"
+      >
+        {children}
+      </GestureHandlerRootView>
+    </ZView>
+  );
+}
+```
 
 ## Per-Toaster configuration
 
