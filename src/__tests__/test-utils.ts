@@ -20,7 +20,6 @@ export const resetToastStore = () => {
   };
   toastStore['configByChannel'] = {};
   toastStore['subscribers'] = new Set();
-  toastStore['promiseResolvers'] = new Map();
   toastStore['hideOverlayTimeouts'] = {};
   toastStore['mountedByChannel'] = {};
   toastStore['clearChannelTimeouts'] = {};
